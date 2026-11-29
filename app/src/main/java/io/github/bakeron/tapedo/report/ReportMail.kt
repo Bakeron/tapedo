@@ -13,6 +13,7 @@ import io.github.bakeron.tapedo.R
 import io.github.bakeron.tapedo.core.report.DeviceInfo
 import io.github.bakeron.tapedo.core.report.ErrorReport
 import io.github.bakeron.tapedo.core.report.Problem
+import io.github.bakeron.tapedo.core.report.UserLines
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -58,7 +59,11 @@ object ReportMail {
         )
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date())
         val subject = ErrorReport.subject(problem, device)
-        val body = ErrorReport.body(problem, device, time)
+        val userLines = UserLines(
+            hint = context.getString(R.string.report_mail_hint),
+            privacy = context.getString(R.string.report_mail_privacy),
+        )
+        val body = ErrorReport.body(problem, device, time, userLines)
         // Subject and body in the mailto: link as well - some mail apps read only that, others only the extras.
         val uri = Uri.parse("mailto:${ADDRESS}?subject=${Uri.encode(subject)}&body=${Uri.encode(body)}")
         val intent = Intent(Intent.ACTION_SENDTO, uri)

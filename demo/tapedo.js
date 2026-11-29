@@ -203,9 +203,9 @@
   }
   function changeType(n, type) {
     if (type === n.type) return n;
-    // ui/cards/EditableCard.kt changeType: items become lines of the text, a ticked one starts with "✓ ".
+    // ui/cards/EditableCard.kt changeType: items become lines of the text, a ticked one starts with "√ " (old cards: "✓ ").
     if (!hasItems(type) && n.items.length > 0) {
-      var lines = n.items.map(function (it) { return (it.checked ? "✓ " : "") + it.text; });
+      var lines = n.items.map(function (it) { return (it.checked ? "√ " : "") + it.text; });
       var top = n.body.replace(/\s+$/, "");
       return Object.assign({}, n, { type: type, body: (top ? [top] : []).concat(lines).join("\n"), items: [] });
     }
@@ -213,7 +213,7 @@
       var parts = n.body.split(/[\n,;]/).map(function (x) { return x.trim(); }).filter(Boolean);
       if (parts.length > 1) {
         return Object.assign({}, n, { type: type, body: "", items: parts.map(function (t) {
-          var ticked = t.indexOf("✓ ") === 0;
+          var ticked = t.indexOf("√ ") === 0 || t.indexOf("✓ ") === 0;
           return { text: ticked ? t.slice(2).trim() : t, checked: ticked, group: type === "SHOPPING" ? "OTHER" : null };
         }) });
       }
@@ -408,14 +408,24 @@
     opts = opts || {};
     var b = h("button", { class: "pbtn labelLarge " + (style || "") + (opts.wide ? " wide" : ""), type: "button", "aria-disabled": opts.disabled ? "true" : null, style: opts.style || null },
       text);
+    // PaperButton.kt opensOutside: a drawn arrow after a key that opens a web page.
+    if (opts.out) { b.style.gap = "6px"; b.appendChild(outArrowMark()); }
     b.addEventListener("click", function (e) { if (b.getAttribute("aria-disabled") !== "true") onClick(e, b); });
     return b;
   }
+  // Marks.kt: "↗" and "✓" are in none of the app's fonts, so they are drawn, sized to the text beside them.
+  function outArrowMark() {
+    return sv("svg", { viewBox: "0 0 100 100", "aria-hidden": "true", fill: "none", stroke: "currentColor", "stroke-width": 13,
+      "stroke-linecap": "round", "stroke-linejoin": "round", style: "width:.7em;height:.7em;flex:none;display:block" },
+      sv("path", { d: "M18 82L80 20M36 20L80 20L80 64" }));
+  }
+  function tickMark() {
+    return sv("svg", { viewBox: "0 0 100 100", "aria-hidden": "true", fill: "none", stroke: "currentColor", "stroke-width": 14,
+      "stroke-linecap": "round", "stroke-linejoin": "round", style: "width:.8em;height:.8em;flex:none;display:block" },
+      sv("path", { d: "M14 54L40 80L88 24" }));
+  }
   function labelTape(text) {
     return h("h3", { class: "labelTape labelLarge", style: { margin: 0, transform: rot(tilt(-1.2)) || "none" } }, text);
-  }
-  function stamp() {
-    return h("span", { class: "stamp labelMedium", role: "img", "aria-label": S("card_ai_desc"), style: { transform: rot(tilt(-4)) || "none" } }, S("card_ai_stamp"));
   }
   // Padding around ruled text in the app wraps the trimmed text - so a margin here is less the trim.
   function trimmed(px) { return "calc(" + px + " - var(--trim))"; }
@@ -1444,7 +1454,6 @@
         h("span", { class: "labelSmall variant", "aria-hidden": "true" }, upper(S("card_due_field"))),
         h("span", { class: "bodyMedium grow", "aria-hidden": "true", style: { borderBottom: "1px solid var(--outline)", minHeight: "var(--lh-bodyMedium)" } }, due)));
     }
-    if (note.byAi) { var stp = stamp(); stp.style.marginTop = "8px"; content.appendChild(stp); }
 
     // IndexCard.kt: a crooked tape takes 16 px above the card, and every tape 4 px on its right.
     var hasTape = type !== "IDEA";
@@ -1627,7 +1636,6 @@
       content.appendChild(h("button", { type: "button", class: "row toggleRow", role: "checkbox", "aria-checked": String(note.done),
         onclick: function () { edit({ done: !note.done }, true); } }, pencilBox(note.done, "done:" + note.id), h("span", { class: "bodyLarge" }, S("editor_task_done"))));
     }
-    if (note.byAi) content.appendChild(stamp());
     // As in the app: a crooked tape sticks out about 14px above the card, so the card keeps that room inside it.
     var tapeRoom = type !== "IDEA" && st.settings.tiltedPaper ? 14 : 0;
     var box = h("div", { class: "paperBox", style: { width: paperWidth(type) + "%", paddingTop: tapeRoom + "px" } }, cardPaper(note, content));
@@ -1959,7 +1967,7 @@
     flashTimers[key] = setTimeout(function () { st.flash[key] = false; if (st.screen === "settings") render(); }, 3000);
   }
   function savedNote(key) {
-    return fold("saved:" + key, !!st.flash[key], function () { return h("span", { class: "bodySmall", role: "status" }, S("ai_model_saved")); });
+    return fold("saved:" + key, !!st.flash[key], function () { return h("span", { class: "bodySmall row", role: "status", style: { gap: "4px" } }, tickMark(), S("ai_model_saved")); });
   }
 
   function named(el, name) { el.setAttribute("aria-label", name); return el; }
@@ -2078,8 +2086,8 @@
       h("p", { class: "bodyMedium", style: { marginInline: 0 } }, S("settings_about_what")),
       h("p", { class: "bodySmall variant", style: { marginTop: "calc(8px - var(--trim))", marginInline: 0 } }, S("settings_footer")),
       pbtn(S("settings_first_steps"), function () { st.tour = 0; go("home"); }, "", { style: { marginTop: "12px" } }),
-      pbtn(D("manual") + " ↗", function () { window.open(MANUAL_URL, "_blank", "noopener"); }, "", { style: { marginTop: "12px" } }),
-      pbtn(S("settings_privacy_policy") + " ↗", function () { window.open(PRIVACY_URL, "_blank", "noopener"); }, "", { style: { marginTop: "12px" } }),
+      pbtn(D("manual"), function () { window.open(MANUAL_URL, "_blank", "noopener"); }, "", { out: true, style: { marginTop: "12px" } }),
+      pbtn(S("settings_privacy_policy"), function () { window.open(PRIVACY_URL, "_blank", "noopener"); }, "", { out: true, style: { marginTop: "12px" } }),
       h("p", { class: "labelMedium variant", style: { margin: "12px 0 0" } }, S("settings_version", VERSION)),
       pbtn(S("settings_licenses"), function () { go("licenses"); }, "", { style: { margin: "12px 0 4px" } }));
     page.appendChild(section(h("div", { style: { padding: "10px 0" } }, f)));
@@ -2158,7 +2166,7 @@
         onclick: function () { a.stepsOpen = !a.stepsOpen; render(); } }, foldLabel(S("ai_how_key"), a.stepsOpen, "steps" + p.id)));
     var sf = fold("steps" + p.id, a.stepsOpen, function () {
       var l = h("div", { class: "col", style: { gap: "8px" } },
-        pbtn(S("ai_get_key") + " ↗", function () { window.open(p.key, "_blank", "noopener"); }));
+        pbtn(S("ai_get_key"), function () { window.open(p.key, "_blank", "noopener"); }, "", { out: true }));
       [1, 2, 3].forEach(function (i) {
         l.appendChild(h("div", { class: "row step" }, h("span", { class: "num labelMedium" }, String(i)),
           h("span", { class: "bodySmall grow", style: { paddingTop: "3px" } }, S("ai_how_" + p.t + "_" + i))));
@@ -2186,7 +2194,7 @@
       if (v !== (s.aiModels[p.id] || "")) { s.aiModels[p.id] = v; flashSaved(a); }
     });
     var mc = h("div", { class: "col", style: { gap: "4px" } }, h("span", { class: "labelLarge variant" }, S("ai_model")), h("div", { class: "lineField" }, model));
-    var msf = fold("modelSaved" + p.id, a.modelSaved, function () { return h("span", { class: "bodySmall", role: "status" }, S("ai_model_saved")); });
+    var msf = fold("modelSaved" + p.id, a.modelSaved, function () { return h("span", { class: "bodySmall row", role: "status", style: { gap: "4px" } }, tickMark(), S("ai_model_saved")); });
     if (msf) mc.appendChild(msf);
     mc.appendChild(h("span", { class: "bodySmall variant" }, S("ai_model_hint", p.model)));
     c.appendChild(mc);
@@ -2216,7 +2224,7 @@
       var flow = h("div", { class: "flow" });
       p.saved.forEach(function (m) {
         var picked = m === current;
-        var face = swap("modelTape:" + p.id + ":" + m, picked, h("span", { class: "labelLarge" }), function (v) { return (v ? "✓ " : "") + m; });
+        var face = swap("modelTape:" + p.id + ":" + m, picked, h("span", { class: "labelLarge" }), function (v) { return v ? h("span", { class: "row", style: { gap: "5px" } }, tickMark(), m) : m; });
         var pickWas = was("modelPick:" + p.id + ":" + m, picked);
         if (pickWas != null && pickWas !== picked && !still()) after(function () {
           face.animate([picked ? { backgroundColor: "var(--card)", borderColor: "var(--controlEdge)", color: "var(--onSurface)" }

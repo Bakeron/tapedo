@@ -3,6 +3,7 @@ package io.github.bakeron.tapedo
 import android.app.Application
 import io.github.bakeron.tapedo.core.ai.AiConnection
 import io.github.bakeron.tapedo.core.ai.AiUsage
+import io.github.bakeron.tapedo.core.backup.NotesBackup
 import io.github.bakeron.tapedo.core.ai.HttpAiGateway
 import io.github.bakeron.tapedo.core.ai.NbpRates
 import io.github.bakeron.tapedo.core.ai.UsdRates
@@ -13,6 +14,8 @@ import io.github.bakeron.tapedo.core.data.NoteRepository
 import io.github.bakeron.tapedo.core.settings.AppSettings
 import io.github.bakeron.tapedo.core.settings.SettingsStore
 import io.github.bakeron.tapedo.core.speech.SpeechInput
+import io.github.bakeron.tapedo.data.BackupFiles
+import io.github.bakeron.tapedo.data.ContentBackupFiles
 import io.github.bakeron.tapedo.data.FileLockedNotesNotice
 import io.github.bakeron.tapedo.data.LockedNotesNotice
 import io.github.bakeron.tapedo.data.RoomNoteRepository
@@ -65,4 +68,8 @@ class AppContainer(private val app: Application) {
     val aiConnection: AiConnection by lazy { AiConnection(secrets, aiUsage, gateway) }
 
     val usdRates: UsdRates by lazy { NbpRates(http) }
+
+    val backup: NotesBackup by lazy { NotesBackup(notes) }
+
+    val backupFiles: BackupFiles by lazy { ContentBackupFiles(app) }
 }

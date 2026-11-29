@@ -6,7 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +49,8 @@ fun PaperButton(
     modifier: Modifier = Modifier,
     style: PaperButtonStyle = PaperButtonStyle.OUTLINED,
     enabled: Boolean = true,
+    /** The key opens a web page: an arrow out of the app after its name. */
+    opensOutside: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val record = TapedoTheme.colors.record
@@ -74,11 +78,14 @@ fun PaperButton(
         contentAlignment = Alignment.Center,
     ) {
         // A key that changes its name ("Show" / "Hide") fades the old name out, then the new one in.
-        SwapText(
-            text,
-            style = MaterialTheme.typography.labelLarge,
-            color = ink.copy(alpha = alpha),
-            textAlign = TextAlign.Center,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SwapText(
+                text,
+                style = MaterialTheme.typography.labelLarge,
+                color = ink.copy(alpha = alpha),
+                textAlign = TextAlign.Center,
+            )
+            if (opensOutside) OutArrowMark(MaterialTheme.typography.labelLarge, color = ink.copy(alpha = alpha))
+        }
     }
 }

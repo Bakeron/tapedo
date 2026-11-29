@@ -72,8 +72,20 @@ Licensed under the Apache License, Version 2.0 (full text at the end).
 
 ============================================================
 
-KOTLIN, KOTLINX.COROUTINES, KOTLINX.SERIALIZATION, KTOR
+KOTLIN, KOTLINX.COROUTINES, KOTLINX.SERIALIZATION, KOTLINX-IO, ATOMICFU, KTOR, JETBRAINS ANNOTATIONS
 Copyright JetBrains s.r.o. and contributors
+Licensed under the Apache License, Version 2.0 (full text at the end).
+
+============================================================
+
+GUAVA LISTENABLEFUTURE
+Copyright The Guava Authors
+Licensed under the Apache License, Version 2.0 (full text at the end).
+
+============================================================
+
+JSPECIFY
+Copyright The JSpecify Authors
 Licensed under the Apache License, Version 2.0 (full text at the end).
 
 ============================================================
@@ -81,6 +93,46 @@ Licensed under the Apache License, Version 2.0 (full text at the end).
 OKHTTP, OKIO
 Copyright Square, Inc.
 Licensed under the Apache License, Version 2.0 (full text at the end).
+
+============================================================
+
+PUBLIC SUFFIX LIST (data file inside OkHttp)
+The Public Suffix List is subject to the Mozilla Public License, Version 2.0.
+License text: https://mozilla.org/MPL/2.0/
+Source form of the data: https://publicsuffix.org/list/
+
+============================================================
+
+PROTOCOL BUFFERS (inside AndroidX DataStore)
+BSD 3-Clause License
+
+Copyright 2008 Google Inc. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+    * Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ============================================================
 

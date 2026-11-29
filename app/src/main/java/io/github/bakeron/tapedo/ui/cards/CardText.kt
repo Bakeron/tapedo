@@ -14,6 +14,7 @@ import io.github.bakeron.tapedo.R
 import io.github.bakeron.tapedo.core.model.ChecklistItem
 import io.github.bakeron.tapedo.core.model.Note
 import io.github.bakeron.tapedo.core.model.NoteType
+import io.github.bakeron.tapedo.core.model.Priority
 import io.github.bakeron.tapedo.core.model.ShoppingGroup
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -63,7 +64,18 @@ fun typeNameRes(type: NoteType): Int = when (type) {
     NoteType.SHOPPING -> R.string.note_type_shopping
 }
 
-/** "Lista 2", not "Lista punktów 2" - the short name of a numbered card. */
+/** Name of a note type; null is "auto" (the rules / AI pick the type). */
+@Composable
+fun noteTypeName(type: NoteType?): String = stringResource(type?.let(::typeNameRes) ?: R.string.note_type_auto)
+
+@Composable
+fun priorityName(priority: Priority): String = when (priority) {
+    Priority.HIGH -> stringResource(R.string.priority_high)
+    Priority.MEDIUM -> stringResource(R.string.priority_medium)
+    Priority.LOW -> stringResource(R.string.priority_low)
+}
+
+/** "List 2", not "Checklist 2" - the short name of a numbered card. */
 fun numberedNameRes(type: NoteType): Int =
     if (type == NoteType.CHECKLIST) R.string.default_checklist_title else typeNameRes(type)
 
@@ -86,7 +98,7 @@ fun titleIsKindName(note: Note, kindNames: List<String>): Boolean {
     return kindNames.any { it.equals(title, ignoreCase = true) }
 }
 
-/** What a card of [type] is called when it has no title of its own: "Lista punktów", "Lista", "Zakupy". */
+/** What a card of [type] is called when it has no title of its own: "Checklist", "List", "Shopping". */
 @Composable
 fun kindNames(type: NoteType): List<String> = listOf(
     stringResource(typeNameRes(type)),
@@ -135,12 +147,15 @@ fun Note.matches(query: String): Boolean {
  * Such a title is not shown on a whole card (author 11.11.2026) - the text says it all.
  */
 fun titleComesFromBody(note: Note): Boolean {
-    fun words(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+    fun words(s: String) = s.lowercase().split(NOT_A_WORD).filter { it.isNotEmpty() }
     val title = words(note.title)
     if (title.isEmpty()) return false
     val body = words(note.body).iterator()
     return title.all { w -> body.asSequence().any { it == w } }
 }
+
+// Compiled once: titleComesFromBody runs for every card the box shows.
+private val NOT_A_WORD = Regex("[^\\p{L}\\p{N}]+")
 
 /** The rules often keep the whole sentence as the body - no need to print the title twice. */
 fun bodyRepeatsTitle(note: Note): Boolean {

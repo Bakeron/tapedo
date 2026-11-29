@@ -1,8 +1,11 @@
 package io.github.bakeron.tapedo.ui.home
 
 import io.github.bakeron.tapedo.ui.components.Fold
+import android.os.Build
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
@@ -37,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -47,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.bakeron.tapedo.R
 import io.github.bakeron.tapedo.core.model.Note
+import io.github.bakeron.tapedo.ui.cards.RemovedItem
 import io.github.bakeron.tapedo.ui.components.PaperButton
 import io.github.bakeron.tapedo.ui.components.PaperButtonStyle
 import io.github.bakeron.tapedo.ui.theme.TapedoTheme
@@ -88,16 +93,7 @@ internal fun BottomStrip(
                 else -> "none"
             }
         },
-        transitionSpec = {
-            if (still) {
-                EnterTransition.None togetherWith ExitTransition.None using null
-            } else {
-                // One strip after another: the old one leaves first, so the two never show at once.
-                val wait = if (initialState != null && targetState != null) STRIP_OUT_MS else 0
-                (slideInVertically(tween(STRIP_IN_MS, delayMillis = wait)) { it / 2 } + fadeIn(tween(STRIP_IN_MS, delayMillis = wait))) togetherWith
-                    (slideOutVertically(tween(STRIP_OUT_MS)) { it / 2 } + fadeOut(tween(STRIP_OUT_MS)))
-            }
-        },
+        transitionSpec = { stripSwap(still) },
         label = "bottom strip",
     ) { shown ->
         when (shown) {
@@ -126,6 +122,69 @@ internal fun BottomStrip(
             }
             // Nothing to say - an empty spot the next strip slides into.
             else -> Box(Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/**
+ * The same strip at the bottom of the card view: "Deleted “milk” - Undo" after a list line's x (author
+ * 29.11.2026). A new removal is a new strip with its own time line.
+ */
+@Composable
+internal fun ItemUndoStrip(
+    removed: RemovedItem?,
+    durationMs: Long,
+    onUndo: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val still = TapedoTheme.reduceMotion
+    AnimatedContent(
+        targetState = removed,
+        modifier = modifier,
+        contentKey = { it?.let { r -> "item-${r.key}" } ?: "none" },
+        transitionSpec = { stripSwap(still) },
+        label = "item undo strip",
+    ) { shown ->
+        if (shown == null) {
+            Box(Modifier.fillMaxWidth())
+        } else {
+            TapeStrip(
+                key = "item-${shown.key}",
+                durationMs = durationMs,
+                text = stringResource(R.string.stack_deleted, shown.item.text.trim()),
+                onClose = onDismiss,
+            ) {
+                PaperButton(stringResource(R.string.stack_undo), onClick = onUndo, style = PaperButtonStyle.ON_INK)
+            }
+        }
+    }
+}
+
+/** One strip after another: the old one leaves first, so the two never show at once. */
+private fun <T> AnimatedContentTransitionScope<T>.stripSwap(still: Boolean): ContentTransform =
+    if (still) {
+        EnterTransition.None togetherWith ExitTransition.None using null
+    } else {
+        val wait = if (initialState != null && targetState != null) STRIP_OUT_MS else 0
+        (slideInVertically(tween(STRIP_IN_MS, delayMillis = wait)) { it / 2 } + fadeIn(tween(STRIP_IN_MS, delayMillis = wait))) togetherWith
+            (slideOutVertically(tween(STRIP_OUT_MS)) { it / 2 } + fadeOut(tween(STRIP_OUT_MS)))
+    }
+
+/** How long a strip stays: longer when a screen reader user asked Android for more time (Accessibility settings). */
+@Composable
+internal fun rememberStripMs(): Long {
+    val context = LocalContext.current
+    return remember(context) {
+        val a11y = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && a11y != null) {
+            a11y.getRecommendedTimeoutMillis(
+                UNDO_MS.toInt(),
+                android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or
+                    android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS,
+            ).toLong()
+        } else {
+            UNDO_MS
         }
     }
 }

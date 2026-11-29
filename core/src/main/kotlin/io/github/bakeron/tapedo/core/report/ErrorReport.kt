@@ -23,18 +23,27 @@ sealed interface Problem {
     data object UserReport : Problem
 }
 
+/** The two lines of the mail meant for the user, in the app's language - the rest is for the author. */
+data class UserLines(
+    /** On top: where to describe what happened. */
+    val hint: String,
+    /** Under the facts: that no notes or recordings are in the mail. */
+    val privacy: String,
+)
+
 /**
  * The e-mail behind "Send the error to the app's author" (the author's decision 08.11.2026): the user sees it
  * in their mail app and sends it themselves - nothing goes out on its own. Only the phone model, versions and
  * the error number - never notes, transcripts, audio or keys. The body ends with a ready prompt for Claude Code,
- * so the author can start the fix at once. Written in Polish: it is read by the author, not shown in the app.
+ * so the author can start the fix at once. The facts and the prompt are in Polish for the author; the lines
+ * the user reads before sending ([UserLines]) come in the app's language.
  */
 object ErrorReport {
 
     fun subject(problem: Problem, device: DeviceInfo): String =
         "Tapedo ${device.appVersion} - błąd: ${title(problem)} (${device.manufacturer} ${device.model}, Android ${device.androidVersion})"
 
-    fun body(problem: Problem, device: DeviceInfo, time: String): String {
+    fun body(problem: Problem, device: DeviceInfo, time: String, userLines: UserLines): String {
         val facts = buildString {
             appendLine("Co się stało: ${whatHappened(problem)}")
             code(problem)?.let { appendLine("Kod błędu rozpoznawania mowy: $it (stała SpeechRecognizer.ERROR_*)") }
@@ -46,11 +55,11 @@ object ErrorReport {
             appendLine("Kiedy: $time")
         }
         return buildString {
-            appendLine("(Tu możesz dopisać, co robiłeś, gdy pojawił się błąd.)")
+            appendLine(userLines.hint)
             appendLine()
             append(facts)
             appendLine()
-            appendLine("W wiadomości nie ma notatek ani nagrań - tylko dane telefonu i kod błędu.")
+            appendLine(userLines.privacy)
             appendLine()
             appendLine("----- Prompt dla Claude Code -----")
             appendLine("Projekt Tapedo (github.com/Bakeron/tapedo). Użytkownik wysłał z aplikacji zgłoszenie błędu:")

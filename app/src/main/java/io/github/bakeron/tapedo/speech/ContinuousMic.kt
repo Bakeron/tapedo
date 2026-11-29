@@ -24,6 +24,8 @@ class ContinuousMic(
     private val skipMs: Long,
     private val onLevel: (Float) -> Unit,
 ) {
+    // A plain Object, not Any: wait / notifyAll below need java.lang.Object.
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private val lock = Object()
     private val ring = ByteArray(BUFFER_BYTES)
 
@@ -184,8 +186,6 @@ class ContinuousMic(
 
     /** Audio recorded after [pos] that no session has heard yet, once the microphone is off. */
     fun leftAfter(pos: Long): Long = synchronized(lock) { ms(minOf(written, endPos) - pos) }
-
-    fun stopPos(): Long = synchronized(lock) { endPos }
 
     fun close() {
         endSession()

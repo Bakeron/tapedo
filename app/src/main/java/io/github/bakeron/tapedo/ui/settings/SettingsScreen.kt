@@ -75,8 +75,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.bakeron.tapedo.R
-import io.github.bakeron.tapedo.core.model.NoteType
-import io.github.bakeron.tapedo.core.model.Priority
 import io.github.bakeron.tapedo.core.report.Problem
 import io.github.bakeron.tapedo.core.settings.AppSettings
 import io.github.bakeron.tapedo.core.settings.OnlineSpeech
@@ -99,7 +97,7 @@ import io.github.bakeron.tapedo.ui.theme.TapedoTheme
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenLicenses: () -> Unit = {}) {
+fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenLicenses: () -> Unit = {}, backup: BackupViewModel? = null) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val ai by viewModel.ai.collectAsStateWithLifecycle()
     val saveFailed by viewModel.saveFailed.collectAsStateWithLifecycle()
@@ -134,6 +132,7 @@ fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenLicens
             onClearKeys = viewModel::clearKeys,
             listeningMode = listeningMode,
             aiSection = { AiSection(it, ai, actions, usdRate) },
+            backupSection = { if (backup != null) BackupSection(backup) },
         )
     }
 }
@@ -149,6 +148,8 @@ fun SettingsScreen(
     onClearKeys: () -> Unit = {},
     listeningMode: ListeningMode = ListeningMode.UNKNOWN,
     aiSection: @Composable ColumnScope.() -> Unit = {},
+    /** "Backup of the cards" on the About divider. */
+    backupSection: @Composable ColumnScope.() -> Unit = {},
 ) {
     Column(
         Modifier
@@ -433,17 +434,20 @@ fun SettingsScreen(
                     }
 
                     // The same air above and below as a setting on the other dividers.
-                    SettingsTab.ABOUT -> Section(null) {
-                        Box(Modifier.padding(vertical = 10.dp)) {
-                            Footer(
-                                onOpenLicenses,
-                                settings.speechLanguage,
-                                // The tips are on the home screen - go back there to see them.
-                                onShowFirstSteps = {
-                                    onChange { it.copy(firstStepsSeen = false) }
-                                    onBack()
-                                },
-                            )
+                    SettingsTab.ABOUT -> {
+                        Section(null, content = backupSection)
+                        Section(null) {
+                            Box(Modifier.padding(vertical = 10.dp)) {
+                                Footer(
+                                    onOpenLicenses,
+                                    settings.speechLanguage,
+                                    // The tips are on the home screen - go back there to see them.
+                                    onShowFirstSteps = {
+                                        onChange { it.copy(firstStepsSeen = false) }
+                                        onBack()
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -693,7 +697,7 @@ private fun Footer(onOpenLicenses: () -> Unit, speechLanguage: String, onShowFir
             PaperButton(stringResource(R.string.report_send), onClick = { ReportMail.send(context, Problem.UserReport, speechLanguage) })
         }
         Spacer(Modifier.height(12.dp))
-        PaperButton(stringResource(R.string.settings_privacy_policy) + " ↗", onClick = { uri.openUri(PRIVACY_POLICY_URL) })
+        PaperButton(stringResource(R.string.settings_privacy_policy), onClick = { uri.openUri(PRIVACY_POLICY_URL) }, opensOutside = true)
         Spacer(Modifier.height(12.dp))
         Text(
             stringResource(R.string.settings_version, version),
@@ -717,25 +721,4 @@ fun speechLanguageName(tag: String): String = when {
 fun languageName(tag: String): String = when {
     tag.startsWith("en") -> stringResource(R.string.language_english)
     else -> stringResource(R.string.language_polish)
-}
-
-/** Name of a note type; null is "auto" (the rules / AI pick the type). */
-@Composable
-fun noteTypeName(type: NoteType?): String = stringResource(
-    when (type) {
-        null -> R.string.note_type_auto
-        NoteType.NOTE -> R.string.note_type_note
-        NoteType.CHECKLIST -> R.string.note_type_checklist
-        NoteType.TASK -> R.string.note_type_task
-        NoteType.IDEA -> R.string.note_type_idea
-        NoteType.EVENT -> R.string.note_type_event
-        NoteType.SHOPPING -> R.string.note_type_shopping
-    },
-)
-
-@Composable
-fun priorityName(priority: Priority): String = when (priority) {
-    Priority.HIGH -> stringResource(R.string.priority_high)
-    Priority.MEDIUM -> stringResource(R.string.priority_medium)
-    Priority.LOW -> stringResource(R.string.priority_low)
 }

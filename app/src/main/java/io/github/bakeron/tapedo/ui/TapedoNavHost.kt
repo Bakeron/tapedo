@@ -20,6 +20,7 @@ import androidx.navigation.compose.rememberNavController
 import io.github.bakeron.tapedo.AppContainer
 import io.github.bakeron.tapedo.ui.home.HomeRoute
 import io.github.bakeron.tapedo.ui.home.HomeViewModel
+import io.github.bakeron.tapedo.ui.settings.BackupViewModel
 import io.github.bakeron.tapedo.ui.settings.LicensesScreen
 import io.github.bakeron.tapedo.ui.settings.SettingsRoute
 import io.github.bakeron.tapedo.ui.settings.SettingsViewModel
@@ -59,8 +60,10 @@ fun TapedoNavHost(container: AppContainer, debugTranscript: String? = null) {
             popExitTransition = { cardOut(still) },
         ) { entry ->
             val vm = viewModel { SettingsViewModel(container.settings, container.secrets, container.aiUsage, container.aiConnection, container.speech, container.usdRates) }
+            val backup = viewModel { BackupViewModel(container.backup, container.backupFiles) }
             SettingsRoute(
                 vm,
+                backup = backup,
                 onBack = { if (entry.isOnTop) nav.popBackStack() },
                 onOpenLicenses = { if (entry.isOnTop) nav.navigate(LicensesDestination) },
             )

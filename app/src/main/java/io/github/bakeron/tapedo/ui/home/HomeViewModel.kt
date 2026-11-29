@@ -13,7 +13,10 @@ import io.github.bakeron.tapedo.core.model.ChecklistItem
 import io.github.bakeron.tapedo.core.model.Note
 import io.github.bakeron.tapedo.core.model.NoteType
 import io.github.bakeron.tapedo.core.model.ShoppingGroup
+import io.github.bakeron.tapedo.core.model.asOneItem
+import io.github.bakeron.tapedo.core.model.firstWords
 import io.github.bakeron.tapedo.core.model.keepTicksFrom
+import io.github.bakeron.tapedo.core.model.tidy
 import io.github.bakeron.tapedo.core.rules.ListTitles
 import io.github.bakeron.tapedo.core.settings.AiMode
 import io.github.bakeron.tapedo.core.settings.AiProvider
@@ -56,10 +59,6 @@ sealed interface RecordingState {
         val elapsedSeconds: Int,
         val limitSeconds: Int,
         val text: String,
-        /** Recent voice levels 0..1, oldest first - the seismograph line. */
-        val levels: List<Float>,
-        /** How many samples were ever taken - keeps the zigzag stable while the line scrolls. */
-        val sampleCount: Long,
         /**
          * True only while the microphone really listens: false until the recognizer is ready and while
          * the phone restarts it after a pause - the pen lifts, "one moment".
@@ -117,6 +116,13 @@ sealed interface RecordingState {
     data class Failed(val error: SpeechError, val code: Int? = null) : RecordingState
 }
 
+/**
+ * The seismograph line while recording.
+ * @param levels recent voice levels 0..1, oldest first
+ * @param sampleCount how many samples were ever taken - keeps the zigzag stable while the line scrolls
+ */
+data class Trace(val levels: List<Float> = emptyList(), val sampleCount: Long = 0)
+
 sealed interface StackState {
     data object Loading : StackState
     data class Loaded(val notes: List<Note>) : StackState
@@ -124,22 +130,6 @@ sealed interface StackState {
     /** The database could not be opened or read (disk, Keystore) - the screen offers "try again". */
     data object Failed : StackState
 }
-
-/**
- * "More exact" under a card of the stack that the AI did not write (author 21.11.2026: once free AI is on, older
- * cards are worth asking too). [mode] picks the AI as after a recording; [state] is the question and its answer.
- */
-data class CardRefine(
-    val mode: AiMode,
-    val state: RecordingState.Refine? = null,
-    /** Claude answered and less than 10% of the top-up is left. */
-    val lowFunds: LowFunds? = null,
-    /**
-     * The box "May change the type and split" (author 26.11.2026): off - one card of the same type comes back;
-     * on - the AI may make it another type or several cards. Off each time a card is opened.
-     */
-    val otherKinds: Boolean = false,
-)
 
 /** A tick moved [note] to the [to] divider - said on a strip, with a button to look there. */
 data class Moved(val note: Note, val to: StackTab)
@@ -194,6 +184,11 @@ class HomeViewModel(
     private val _recording = MutableStateFlow<RecordingState>(RecordingState.Idle)
     val recording: StateFlow<RecordingState> = _recording.asStateFlow()
 
+    // Changes 20 times a second - kept out of [recording], so each tick redraws only the seismograph,
+    // not every screen that reads the recording.
+    private val _trace = MutableStateFlow(Trace())
+    val trace: StateFlow<Trace> = _trace.asStateFlow()
+
     private val reload = MutableStateFlow(0)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -219,10 +214,16 @@ class HomeViewModel(
     /** The review window put aside while the user adds by voice to one of its cards - it comes back after. */
     private var held: RecordingState.Review? = null
 
+    private val cardRefiner = CardRefiner(
+        scope = viewModelScope,
+        settings = { settings.value ?: AppSettings() },
+        openId = { _editing.value?.note?.id },
+        ask = ::askRefine,
+        mode = ::refineMode,
+    )
+
     /** "More exact" for the card open in the card view; null = no button (no AI to ask). */
-    private val _cardRefine = MutableStateFlow<CardRefine?>(null)
-    val cardRefine: StateFlow<CardRefine?> = _cardRefine.asStateFlow()
-    private var cardRefining: Job? = null
+    val cardRefine: StateFlow<CardRefine?> = cardRefiner.state
 
     /** Words said in the card view are being added to the card. */
     private val _appending = MutableStateFlow(false)
@@ -329,7 +330,8 @@ class HomeViewModel(
         if (appendTo == null) sessionAuto = recordAuto
         // "On silence" is counted here, not by the recognizer - its own pause is far too short to think.
         val silence = if (s.recordingEnd == RecordingEnd.SILENCE) SilenceCountdown(s.silenceSeconds * 1000L) else null
-        _recording.value = RecordingState.Active(0, limit, "", emptyList(), 0, countdown = countdownLeft(0))
+        _trace.value = Trace()
+        _recording.value = RecordingState.Active(0, limit, "", countdown = countdownLeft(0))
 
         session = viewModelScope.launch {
             var level = 0f
@@ -346,14 +348,13 @@ class HomeViewModel(
                     val elapsedMs = started.elapsedNow().inWholeMilliseconds
                     val recordedMs = recordedMs()
                     val sample = level
+                    // Equal to the last state for most ticks (whole seconds) - then nothing is sent on.
                     _recording.update { st ->
                         if (st !is RecordingState.Active) st
-                        else st.copy(
-                            elapsedSeconds = (recordedMs / 1000).toInt(),
-                            levels = (st.levels + sample).takeLast(SEISMOGRAPH_SAMPLES),
-                            sampleCount = st.sampleCount + 1,
-                            countdown = countdownLeft(elapsedMs),
-                        )
+                        else st.copy(elapsedSeconds = (recordedMs / 1000).toInt(), countdown = countdownLeft(elapsedMs))
+                    }
+                    if (_recording.value is RecordingState.Active) {
+                        _trace.update { Trace((it.levels + sample).takeLast(SEISMOGRAPH_SAMPLES), it.sampleCount + 1) }
                     }
                     level *= DECAY // falls back between words
                     if (!limitHit && (recordedMs >= limit * 1000L || silence?.isOver(recordedMs) == true)) {
@@ -521,19 +522,6 @@ class HomeViewModel(
         else AiProblem(AiProvider.ANTHROPIC, NoteStructurer.REFINE_MODEL, Problem.OTHER)
         Refined.Failed(asked)
     }
-
-    private fun Refined.asRefine(s: AppSettings): RecordingState.Refine = when (this) {
-        is Refined.Cards -> if (notes.isEmpty()) RecordingState.Refine.Failed(
-            AiProblem(by, if (by == AiProvider.ANTHROPIC) NoteStructurer.REFINE_MODEL else s.modelFor(by), Problem.ANSWER),
-        ) else RecordingState.Refine.Offer(notes, by)
-        is Refined.Failed -> RecordingState.Refine.Failed(problem)
-    }
-
-    private val Refined.lowFunds: LowFunds?
-        get() = when (this) {
-            is Refined.Cards -> lowFunds
-            is Refined.Failed -> lowFunds
-        }
 
     /** Which AI "More exact" asks: paid Claude with its key saved, or the free providers that are on; null = none. */
     private suspend fun refineMode(s: AppSettings): AiMode? = when {
@@ -820,45 +808,20 @@ class HomeViewModel(
     fun openCard(note: Note, lowFunds: LowFunds? = null) {
         openedDone = note.isDone()
         _editing.value = Editing.Saved(note)
-        closeCardRefine()
-        // Also on cards the AI wrote (author 26.11.2026): one answer taken never blocks asking again.
-        cardRefining = viewModelScope.launch {
-            val mode = refineMode(settings.value ?: AppSettings()) ?: return@launch
-            if (_editing.value?.note?.id == note.id) _cardRefine.value = CardRefine(mode, lowFunds = lowFunds)
-        }
+        cardRefiner.open(note.id, lowFunds)
     }
 
-    /**
-     * "More exact" in the card view: the card's words (title, text, items, date, hour, place) to the AI. Nothing
-     * changes until the user takes the answer - the AI may make it worse (author 21.11.2026).
-     */
+    /** "More exact" in the card view - see [CardRefiner.refine]. */
     fun refineCard() {
         val open = _editing.value as? Editing.Saved ?: return
-        val asking = _cardRefine.value ?: return
-        if (cardRefining?.isActive == true || asking.state is RecordingState.Refine.Offer) return
-        _cardRefine.value = asking.copy(state = RecordingState.Refine.Working)
-        val s = settings.value ?: AppSettings()
-        val id = open.note.id
-        cardRefining = viewModelScope.launch {
-            // With the box ticked no fixed type: the AI may see a list in a note, or two things in one card - but it
-            // hears what the card is now, so a neat event does not come back as a note. Unticked: one card, same type.
-            val type = open.note.type
-            val refined = askRefine(open.note.tidy().asDictation(), s, type.takeUnless { asking.otherKinds }, type)
-            if (_editing.value?.note?.id != id) return@launch
-            _cardRefine.update { it?.copy(state = refined.asRefine(s), lowFunds = refined.lowFunds ?: it.lowFunds) }
-        }
+        cardRefiner.refine(open.note)
     }
 
     /** The box next to "More exact": may the AI change the card's type and split it. */
-    fun setRefineOtherKinds(on: Boolean) {
-        _cardRefine.update { it?.copy(otherKinds = on) }
-    }
+    fun setRefineOtherKinds(on: Boolean) = cardRefiner.setOtherKinds(on)
 
     /** "Keep mine": the AI's offer goes, the card stays as it is. */
-    fun keepCard() {
-        cardRefining?.cancel()
-        _cardRefine.update { it?.copy(state = null) }
-    }
+    fun keepCard() = cardRefiner.dropOffer()
 
     /**
      * "Use this / these": one card takes the AI's version in place (same id, date of writing and priority);
@@ -866,7 +829,7 @@ class HomeViewModel(
      */
     fun acceptCardRefine() {
         val open = _editing.value as? Editing.Saved ?: return
-        val offer = _cardRefine.value?.state as? RecordingState.Refine.Offer ?: return
+        val offer = cardRefiner.state.value?.state as? RecordingState.Refine.Offer ?: return
         if (saving) return
         saving = true
         autosave?.cancel()
@@ -880,7 +843,7 @@ class HomeViewModel(
                     if (!write { notes.save(card) }) return@launch
                     show(card)
                     // The offer is taken - the button stays for another try (author 26.11.2026).
-                    _cardRefine.update { it?.copy(state = null) }
+                    cardRefiner.dropOffer()
                     return@launch
                 }
                 val written = mutableListOf<Long>()
@@ -893,7 +856,7 @@ class HomeViewModel(
                 }
                 write { notes.delete(old.id) }
                 _editing.value = null
-                closeCardRefine()
+                cardRefiner.close()
                 // Several cards: the window after recording shows them, like after a recording (author 26.11.2026).
                 if (_recording.value == RecordingState.Idle) {
                     val ids = written.reversed()
@@ -908,11 +871,6 @@ class HomeViewModel(
                 saving = false
             }
         }
-    }
-
-    private fun closeCardRefine() {
-        cardRefining?.cancel()
-        _cardRefine.value = null
     }
 
     /** Any change in the card view: on screen at once, in the database a moment later (and on closing). */
@@ -966,7 +924,7 @@ class HomeViewModel(
             is Editing.Draft -> {
                 updateReviewCard(card)
                 _editing.value = null
-                closeCardRefine()
+                cardRefiner.close()
                 dismissError()
                 // Already in the database - the edit goes there too (a card not saved yet waits for "try again").
                 if (card.id != 0L) viewModelScope.launch { write { notes.save(card) } }
@@ -974,7 +932,7 @@ class HomeViewModel(
             is Editing.Saved -> viewModelScope.launch {
                 if (!write { notes.save(card) }) return@launch
                 _editing.value = null
-                closeCardRefine()
+                cardRefiner.close()
                 dismissError()
                 if (card.isDone() != openedDone) showMoved(card)
             }
@@ -991,7 +949,7 @@ class HomeViewModel(
             _recording.value = RecordingState.Idle
         }
         _editing.value = null
-        closeCardRefine()
+        cardRefiner.close()
         dismissError()
         held?.let { _recording.value = it }
         held = null
@@ -1005,11 +963,6 @@ class HomeViewModel(
 
     fun retryStack() {
         reload.update { it + 1 }
-    }
-
-    fun toggleItem(note: Note, index: Int) {
-        val items = note.items.mapIndexed { i, item -> if (i == index) item.copy(checked = !item.checked) else item }
-        saveTick(note, note.copy(items = items))
     }
 
     fun toggleDone(note: Note) {
@@ -1116,27 +1069,18 @@ class HomeViewModel(
 /** Samples across the seismograph strip: 120 x 50 ms = the last 6 seconds. */
 const val SEISMOGRAPH_SAMPLES = 120
 
-/**
- * Pauses make no new items (Settings, 0 s): what one recording gave is one item - the rules or the AI may
- * still have cut it at "and" or a comma. Its shop section stays when all parts agree.
- */
-internal fun List<ChecklistItem>.asOneItem(fallbackGroup: ShoppingGroup?): List<ChecklistItem> {
-    if (size < 2) return this
-    val group = map { it.group }.distinct().singleOrNull() ?: fallbackGroup
-    return listOf(ChecklistItem(joinToString(", ") { it.text.trim() }, group = group))
-}
-
 private fun NoteType.fallbackGroup(): ShoppingGroup? = if (this == NoteType.SHOPPING) ShoppingGroup.OTHER else null
 
-/** Before saving an edited card: no empty list items, a title even when the user cleared it. */
-internal fun Note.tidy(): Note {
-    val cleanItems = items.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() }
-    val cleanTitle = title.trim().ifEmpty { firstWords(body.ifBlank { cleanItems.firstOrNull()?.text.orEmpty() }) }
-    return copy(title = cleanTitle, body = body.trim(), items = cleanItems, place = place?.trim()?.ifEmpty { null })
+/** "More exact"'s answer as shown on screen - after a recording and in the card view alike. */
+internal fun Refined.asRefine(s: AppSettings): RecordingState.Refine = when (this) {
+    is Refined.Cards -> if (notes.isEmpty()) RecordingState.Refine.Failed(
+        AiProblem(by, if (by == AiProvider.ANTHROPIC) NoteStructurer.REFINE_MODEL else s.modelFor(by), Problem.ANSWER),
+    ) else RecordingState.Refine.Offer(notes, by)
+    is Refined.Failed -> RecordingState.Refine.Failed(problem)
 }
 
-/** Up to ~6 words of the text, for a card that has no title. */
-internal fun firstWords(text: String): String {
-    val words = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    return words.take(6).joinToString(" ") + if (words.size > 6) "…" else ""
-}
+internal val Refined.lowFunds: LowFunds?
+    get() = when (this) {
+        is Refined.Cards -> lowFunds
+        is Refined.Failed -> lowFunds
+    }

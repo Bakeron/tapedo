@@ -53,7 +53,8 @@ abstract class TapedoDatabase : RoomDatabase() {
             // password stretching (PBKDF2, 256 000 rounds) on every launch.
             val rawKey = "x'".toByteArray(Charsets.US_ASCII) + passphrase + "'".toByteArray(Charsets.US_ASCII)
             passphrase.fill(0)
-            // The factory wipes rawKey from memory once the database is open.
+            // SQLCipher keeps rawKey in memory for as long as the database is open (it reopens connections with it),
+            // so it cannot be wiped here - only the passphrase copy above is.
             val factory = SupportOpenHelperFactory(rawKey)
             return Room.databaseBuilder(context, TapedoDatabase::class.java, files.database)
                 .openHelperFactory(factory)

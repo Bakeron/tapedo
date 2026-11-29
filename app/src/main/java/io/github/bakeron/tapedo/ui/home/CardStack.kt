@@ -108,7 +108,7 @@ import io.github.bakeron.tapedo.ui.cards.numberedNameRes
 import io.github.bakeron.tapedo.ui.cards.rememberToday
 import io.github.bakeron.tapedo.ui.cards.typeNameRes
 import io.github.bakeron.tapedo.ui.components.PaperButton
-import io.github.bakeron.tapedo.ui.settings.priorityName
+import io.github.bakeron.tapedo.ui.cards.priorityName
 import io.github.bakeron.tapedo.ui.theme.TapedoTheme
 
 /**

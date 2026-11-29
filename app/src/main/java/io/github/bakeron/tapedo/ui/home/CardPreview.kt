@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import io.github.bakeron.tapedo.R
 import io.github.bakeron.tapedo.core.model.Note
+import io.github.bakeron.tapedo.core.model.tidy
 import io.github.bakeron.tapedo.ui.cards.IndexCard
 import io.github.bakeron.tapedo.ui.cards.appLocale
 import io.github.bakeron.tapedo.ui.cards.rememberToday

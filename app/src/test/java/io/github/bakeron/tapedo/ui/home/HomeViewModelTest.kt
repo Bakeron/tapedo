@@ -576,6 +576,13 @@ class HomeViewModelTest {
         assertEquals(null, vm.deleted.value)
     }
 
+    /** Items are ticked in the card view: open, tick, back. */
+    private fun HomeViewModel.tickInCard(note: Note, index: Int) {
+        openCard(note)
+        changeEditing(note.copy(items = note.items.mapIndexed { i, it -> if (i == index) it.copy(checked = !it.checked) else it }))
+        finishEditing()
+    }
+
     @Test
     fun `a tick that moves a card to another divider says where it went`() = runTest(dispatcher) {
         val notes = FakeNotes()
@@ -586,7 +593,7 @@ class HomeViewModelTest {
         runCurrent()
 
         // Unticking the only item takes the list off "Done", back to "Lists".
-        vm.toggleItem(notes.rows.value.getValue(id), 0)
+        vm.tickInCard(notes.rows.value.getValue(id), 0)
         runCurrent()
         assertEquals(StackTab.CHECKLIST, vm.moved.value?.to)
 
@@ -596,7 +603,7 @@ class HomeViewModelTest {
             Note(title = "Wyjazd", type = NoteType.CHECKLIST, items = listOf(ChecklistItem("A"), ChecklistItem("B")), createdAtMillis = 2),
         )
         runCurrent()
-        vm.toggleItem(notes.rows.value.getValue(two), 0)
+        vm.tickInCard(notes.rows.value.getValue(two), 0)
         runCurrent()
         assertEquals(null, vm.moved.value)
 
@@ -797,7 +804,7 @@ class HomeViewModelTest {
         runCurrent()
         val card = notes.rows.value.values.single()
 
-        vm.toggleItem(card, 1)
+        vm.tickInCard(card, 1)
         runCurrent()
         assertEquals(listOf(false, true, false), notes.rows.value.values.single().items.map { it.checked })
     }

@@ -1,0 +1,8 @@
+# Actions in tests.yml are pinned to commit hashes (a tag can be moved to other code);
+# Dependabot proposes the new hash once a week, so the pins do not go stale.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

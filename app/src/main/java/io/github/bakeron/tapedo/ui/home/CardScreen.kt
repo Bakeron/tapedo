@@ -76,6 +76,7 @@ import io.github.bakeron.tapedo.core.settings.AiMode
 import io.github.bakeron.tapedo.ui.settings.LowFundsWarning
 import io.github.bakeron.tapedo.ui.cards.CardOptions
 import io.github.bakeron.tapedo.ui.cards.EditableCard
+import io.github.bakeron.tapedo.ui.cards.ItemUndo
 import io.github.bakeron.tapedo.ui.cards.PencilBox
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
@@ -97,6 +98,8 @@ fun CardScreen(
     note: Note,
     number: Int?,
     recording: RecordingState,
+    /** The seismograph line - read while drawing only. */
+    trace: () -> Trace = { Trace() },
     appending: Boolean,
     actionFailed: Boolean,
     askOnline: Boolean,
@@ -186,10 +189,21 @@ fun CardScreen(
     // One thing at a time (author 26.11.2026): while the AI works on the card or its version waits for a yes, the
     // card takes no typing and no voice - "Use this" would throw those words away.
     val aiHolds = refine?.state is RecordingState.Refine.Working || refine?.state is RecordingState.Refine.Offer
+    // "Undo" for the list line removed last; gone once the AI holds the card or the card stops being a list.
+    val itemUndo = remember(note.id) { ItemUndo() }
+    val stripMs = rememberStripMs()
+    val removedItem = itemUndo.removed
+    LaunchedEffect(removedItem) {
+        if (removedItem == null) return@LaunchedEffect
+        delay(stripMs)
+        itemUndo.dismiss()
+    }
+    LaunchedEffect(listCard) { if (!listCard) itemUndo.dismiss() }
     LaunchedEffect(aiHolds) {
         if (aiHolds) {
             keyboard?.hide()
             focus.clearFocus()
+            itemUndo.dismiss()
         }
     }
     val held by animateFloatAsState(
@@ -279,6 +293,7 @@ fun CardScreen(
                             }.graphicsLayer { alpha = 1f - 0.35f * held },
                             // Gone, not greyed, on a phone that cannot record here - the note below says why.
                             voiceKey = if (listCard && !recordBlocked) voiceKey else null,
+                            itemUndo = itemUndo,
                         )
                         // Over the card while the AI holds it: the topmost layer takes the touches, so the fields under it
                         // get none - nothing is consumed, so the view still scrolls by finger.
@@ -337,7 +352,7 @@ fun CardScreen(
                 }
                 // "3, 2, 1" in the middle, over the card - the same dial as on the main screen.
                 val lastDigit = remember { intArrayOf(3) }
-                if (counting) lastDigit[0] = active!!.countdown
+                if (counting) lastDigit[0] = active.countdown
                 // The plain (not column) version: the dial floats over the card.
                 androidx.compose.animation.AnimatedVisibility(
                     visible = counting,
@@ -347,6 +362,13 @@ fun CardScreen(
                 ) {
                     CountdownDial(lastDigit[0], onCancel = onStopAppend)
                 }
+                ItemUndoStrip(
+                    removed = removedItem,
+                    durationMs = stripMs,
+                    onUndo = itemUndo::undo,
+                    onDismiss = itemUndo::dismiss,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
 
             // At the bottom while recording: the seismograph, "Listening…" or the words, and the red stop key. The
@@ -359,7 +381,7 @@ fun CardScreen(
                 enter = if (reduceMotion) EnterTransition.None else expandVertically(tween(FOLD_MS.toInt())) + fadeIn(tween(FOLD_MS.toInt())),
                 exit = if (reduceMotion) ExitTransition.None else shrinkVertically(tween(FOLD_MS.toInt())) + fadeOut(tween(FOLD_MS.toInt())),
             ) {
-                lastActive[0]?.let { LivePanel(it, onStopAppend) }
+                lastActive[0]?.let { LivePanel(it, trace, onStopAppend) }
             }
         }
         CardPreview(previewing, note, number, onClose = { previewing = false }, onChange = onChange)
@@ -368,7 +390,7 @@ fun CardScreen(
 
 /** The recording under the card view: what the pen draws, what is heard, and the key that ends it. */
 @Composable
-private fun LivePanel(shown: RecordingState.Active, onStop: () -> Unit) {
+private fun LivePanel(shown: RecordingState.Active, trace: () -> Trace, onStop: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val reduceMotion = TapedoTheme.reduceMotion
     val edge = TapedoTheme.colors.controlEdge
@@ -379,7 +401,7 @@ private fun LivePanel(shown: RecordingState.Active, onStop: () -> Unit) {
             .padding(horizontal = 16.dp)
             .padding(top = 12.dp, bottom = 8.dp),
     ) {
-        Seismograph(shown.levels, shown.sampleCount, SEISMOGRAPH_SAMPLES, penUp = !shown.ready)
+        Seismograph(trace, SEISMOGRAPH_SAMPLES, penUp = !shown.ready)
         // After the countdown and before the microphone listens: "starting", so no words are said into a closed mic.
         val status = if (!shown.listening) {
             stringResource(if (shown.micOpened) R.string.record_wait else R.string.record_starting)

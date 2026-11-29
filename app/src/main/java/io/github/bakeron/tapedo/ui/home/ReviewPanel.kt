@@ -136,7 +136,7 @@ fun ReviewPanel(
     // The AI's cards come in below the others - brought into view, without a ride when motion is reduced.
     LaunchedEffect(refine is RecordingState.Refine.Offer) {
         if (refine !is RecordingState.Refine.Offer) return@LaunchedEffect
-        val at = HEAD_ITEMS + (review?.cards?.size ?: 0)
+        val at = HEAD_ITEMS + review.cards.size
         if (reduceMotion) list.scrollToItem(at) else list.animateScrollToItem(at)
     }
     // The whole window scrolls as one, top to bottom (author 26.11.2026): a long recording reads in full, not in a

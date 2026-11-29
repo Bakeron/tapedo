@@ -115,7 +115,7 @@ fun <T : Any> FoldValue(value: T?, modifier: Modifier = Modifier, content: @Comp
     Fold(visible = value != null, modifier = modifier) { if (shown != null) Swap(shown) { content(it) } }
 }
 
-/** The ▸ that turns down to point at what is unfolded - turned, not swapped for another sign. */
+/** The triangle that turns down to point at what is unfolded - turned, not swapped for another sign. */
 @Composable
 fun FoldArrow(open: Boolean, style: TextStyle, modifier: Modifier = Modifier) {
     val turn by animateFloatAsState(
@@ -123,7 +123,7 @@ fun FoldArrow(open: Boolean, style: TextStyle, modifier: Modifier = Modifier) {
         animationSpec = if (TapedoTheme.reduceMotion) snap() else tween(FOLD_MS),
         label = "fold arrow",
     )
-    Text("▸", style = style, modifier = modifier.graphicsLayer { rotationZ = turn }.clearAndSetSemantics { })
+    TriangleMark(style, modifier.graphicsLayer { rotationZ = turn }.clearAndSetSemantics { })
 }
 
 /** An underlined label with the turning arrow in front - a fold / unfold line. */

@@ -43,7 +43,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.sp
 import io.github.bakeron.tapedo.core.model.NoteType
 import io.github.bakeron.tapedo.ui.cards.TypeMark
-import io.github.bakeron.tapedo.ui.settings.noteTypeName
+import io.github.bakeron.tapedo.ui.cards.noteTypeName
 import io.github.bakeron.tapedo.ui.theme.TapedoTheme
 
 /**

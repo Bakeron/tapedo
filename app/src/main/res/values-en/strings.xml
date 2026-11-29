@@ -3,7 +3,7 @@
     <string name="back">Back</string>
 
     <string name="home_open_settings">Settings</string>
-    <string name="home_empty">This divider is empty. Press the red button and say what you want to keep. The recording lands right here.</string>
+    <string name="home_empty">This divider is empty. Press the red key and say what you want to keep. The recording lands right here.</string>
     <string name="home_pause_rule">%d s pause = new item</string>
     <string name="home_pause_off">One recording = one item</string>
     <string name="record_start">Record</string>
@@ -18,14 +18,16 @@
     <string name="mic_open_settings">Open phone settings</string>
     <string name="speech_error_permission">Without the microphone Tapedo can’t hear your note. Allow the microphone in the phone settings.</string>
     <string name="speech_error_not_available">This phone has no speech recognition. Install or enable the Google app.</string>
-    <string name="speech_error_no_speech">I didn’t hear anything. Press the button and say it again.</string>
+    <string name="speech_error_no_speech">I didn’t hear anything. Press the key and say it again.</string>
     <string name="speech_error_network">Speech recognition couldn’t reach the internet. Check the connection, or download the language for offline use in the phone’s speech recognition settings. Then no internet is needed.</string>
     <string name="speech_error_busy">Speech recognition is busy with another app. Try again in a moment.</string>
     <string name="speech_error_other">Something went wrong with the microphone. Try again.</string>
     <string name="own_audio_refused">Your phone did not accept gap-free recording, so Tapedo records the older way. Recording works, but a word may get lost after a pause.</string>
-    <string name="own_audio_refused_report">Send the error and the author will fix it in the next version.</string>
-    <string name="report_send">Send the error to the app’s author</string>
+    <string name="own_audio_refused_report">Report it so the author can fix it in the next version.</string>
+    <string name="report_send">Report the problem to the author</string>
     <string name="report_privacy">Your mail app opens with a ready message. It holds the Tapedo version, phone model, Android version, language and error code, but no notes and no recordings. You send it yourself.</string>
+    <string name="report_mail_hint">(You can add here what was going on when the error appeared.)</string>
+    <string name="report_mail_privacy">This message has no notes and no recordings - only phone details and the error code. The details above are in Polish, for the app’s author.</string>
     <string name="report_no_mail">There is no mail app. The error report is on the clipboard, so paste it into a message to %1$s.</string>
     <string name="speech_error_offline_ask">The phone has no offline pack for this language, so nothing was sent. Online recognition sends your voice to Google. You can also download the offline pack in the phone’s speech recognition settings.</string>
     <string name="speech_error_offline_never">The phone has no offline pack for this language, and online recognition is turned off in Settings. Download the offline pack in the phone’s speech recognition settings.</string>
@@ -40,8 +42,8 @@
     <string name="settings_tab_about">About</string>
     <string name="settings_recording_end">End of recording</string>
     <string name="settings_recording_end_silence">On silence</string>
-    <string name="settings_recording_end_stop">Stop button</string>
-    <string name="settings_recording_end_hint">%1$s ends the recording when you say nothing for a while. %2$s keeps listening until you press it. Short pauses to think never cut anything off.</string>
+    <string name="settings_recording_end_stop">With the key</string>
+    <string name="settings_recording_end_hint">%1$s - the recording ends when you say nothing for a while. %2$s - Tapedo keeps listening until you press the key again. Short pauses to think never cut anything off.</string>
     <string name="settings_listening_continuous">This phone listens without breaks, so pauses cut nothing off.</string>
     <string name="settings_listening_resuming">This phone restarts listening after a pause. Go on when the pen is back on the paper.</string>
     <string name="settings_listening_unknown">After the first recording you will see here whether pauses interrupt listening.</string>
@@ -74,9 +76,9 @@
     <string name="record_blocked_title">No recording without the internet here</string>
     <string name="record_blocked_why">Android cannot recognise speech on this phone itself, and Tapedo’s Settings say “Online recognition: Never”. The system could send your voice to Google without asking, so Tapedo does not record.</string>
     <string name="record_blocked_how">What you can do: in Tapedo’s Settings pick “Ask” or “Always” - then Google recognises your speech online. On Android 12 and newer you can also search the phone’s settings for “offline speech recognition”, download your language and come back to Tapedo.</string>
-    <string name="record_blocked_settings">Open Tapedo settings</string>
+    <string name="record_blocked_settings">Open Tapedo Settings</string>
     <string name="settings_save_failed">Couldn’t save the change. Try again.</string>
-    <string name="settings_keys_failing">The phone cannot read or save the AI keys - this can happen after an Android update. If it keeps happening, clear the saved keys and paste them again. Your notes stay as they are.</string>
+    <string name="settings_keys_failing">The phone cannot read or save the AI keys - this can happen after an Android update. If it keeps happening, clear the saved keys and paste them again. Your cards stay as they are.</string>
     <string name="settings_keys_clear">Clear saved AI keys</string>
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_size_hint">Makes the text in Tapedo bigger or smaller, on top of the text size set on the phone.</string>
@@ -97,7 +99,7 @@
     <string name="settings_tilted_hint">Cards, tapes and stamps lie slightly crooked, as if tossed on a desk.</string>
     <string name="settings_off">Off</string>
     <string name="settings_on">On</string>
-    <string name="settings_footer">Cards are encrypted and stored only on this phone. Tapedo never saves sound, only the text. Nothing leaves the phone unless you allow it: the note text goes to the AI provider you choose and your voice goes to Google with online recognition. The recording never leaves the phone.</string>
+    <string name="settings_footer">Cards are encrypted and stored only on this phone (and in a backup file, if you make one). Tapedo never saves sound, only the text. Nothing leaves the phone unless you allow it: the card text goes to the AI provider you choose and your voice goes to Google with online recognition. Tapedo never sends the recording as a file - with online recognition your speech goes live to Google. With paid Claude, Tapedo reads the dollar rate from the National Bank of Poland once a day - with no data about you.</string>
     <string name="settings_licenses">Open source licences</string>
     <string name="settings_about_what">Tapedo turns what you say into cards. They can be notes, tasks, lists, shopping, events and ideas. There is no account, no ads and no server run by the author.</string>
     <string name="settings_contact">Contact the author</string>
@@ -111,7 +113,7 @@
     <string name="speech_language_english">English</string>
     <string name="note_type_note">Note</string>
     <string name="note_type_checklist">Checklist</string>
-    <string name="note_type_auto">Auto</string>
+    <string name="note_type_auto">Sorts itself</string>
     <string name="note_type_task">Task</string>
     <string name="note_type_idea">Idea</string>
     <string name="note_type_event">Event</string>
@@ -122,14 +124,14 @@
     <string name="default_shopping_title">Shopping</string>
     <string name="default_checklist_title">List</string>
 
-    <string name="ai_intro">After a tap on “More exact” the AI tidies the card again. It splits the text into items, spots dates and times and fixes misheard words. Every recording is first written by simple rules, which spot a time after “at 10”, priority after “urgent” and a due date after “tomorrow”. The rules work offline and then the note text never leaves the phone.</string>
-    <string name="ai_queue">Groq works only when you tap “More exact with AI” in the window after a recording or under a card. Nothing is sent by itself in the background. When Groq uses up its daily limit, refuses (key, model, server) or there is no internet, the cards stay as they are and the reason shows under the button.</string>
+    <string name="ai_intro">After a tap on “Refine” the AI tidies the card again. It splits the text into items, spots dates and times and fixes misheard words. Every recording is first written by simple rules, which spot a time after “at 10”, priority after “urgent” and a due date after “tomorrow”. The rules work offline and then the card text never leaves the phone.</string>
+    <string name="ai_queue">Groq works only when you tap “Refine with AI” in the window after a recording or under a card. Nothing is sent by itself in the background. When Groq uses up its daily limit, rejects the request (e.g. a wrong key or model) or there is no internet, the cards stay as they are and the reason shows under the button.</string>
     <string name="ai_mode">Which AI</string>
     <string name="ai_mode_free">Free</string>
     <string name="ai_mode_free_hint">Groq is weaker than Claude, but free. It too works only when you tap.</string>
     <string name="ai_mode_claude">Paid - Claude</string>
     <string name="ai_mode_claude_hint">Clearly more accurate. Money is spent only when you tap, as nothing is tidied by itself. You set the daily spending limit yourself.</string>
-    <string name="ai_claude_only_click">Claude works only when you tap “More exact - Claude” in the window after a recording. Nothing is sent by itself in the background. The no-AI rules write the cards first.</string>
+    <string name="ai_claude_only_click">Claude works only when you tap “Refine - Claude” in the window after a recording or under a card. Nothing is sent by itself in the background. The no-AI rules write the cards first.</string>
     <string name="ai_day_usd">Daily spending limit for paid AI (in $)</string>
     <string name="ai_day_usd_hint">After this amount Claude gets no more requests today, until tomorrow or until you raise the limit. The limit is checked before every request, so the last one may go slightly over.</string>
     <string name="ai_day_usd_none">An empty field means no limit. Enter an amount and once it is spent Claude waits until tomorrow.</string>
@@ -144,7 +146,7 @@
     <string name="ai_off">Off</string>
     <string name="ai_unfold">Show</string>
     <string name="ai_fold">Hide</string>
-    <string name="ai_p_groq_hint">The best of the free ones. It is decent and very fast, but misses subtleties. The limit is about 1000 requests a day per model (Nov 2026).</string>
+    <string name="ai_p_groq_hint">Free, decent and very fast, but misses subtleties. The limit is about 1000 requests a day per model (Nov 2026).</string>
     <string name="ai_p_anthropic_hint">The most accurate. The recommended Claude Sonnet 5.5 costs about 0.6 US cents per minute of recording (Nov 2026). Opus 5.5 costs twice as much, which is overpaying for sorting notes. The cheaper Haiku is wrong more often.</string>
     <string name="ai_p_openai_hint">The default gpt-6-luna is cheap, but wrong more often. The key comes from the OpenAI platform.</string>
     <string name="ai_p_gemini_hint">The default Gemini Flash-Lite is cheap, but wrong more often. Google gives its free plan only to some accounts and projects. The key comes from Google AI Studio.</string>
@@ -154,10 +156,10 @@
     <string name="ai_anthropic_what">Claude AI models by Anthropic. They split a note into separate tasks and lists. They are paid per use, so the account needs credit. With Sonnet 5.5 it is roughly 0.6 US cents per minute of recording (Nov 2026).</string>
     <string name="ai_openai_what">GPT AI models by OpenAI. They split a note into separate tasks and lists. They are paid per use, so the account needs credit.</string>
     <string name="ai_gemini_what">Google’s AI model. It splits a note into separate tasks and lists and fixes misheard words. Google gives its free plan only to some accounts and projects. New projects usually work only with billing set up, which is why Gemini is paid here and last on the list. Adults only (18+).</string>
-    <string name="ai_groq_privacy">Only the note text goes to Groq (USA), with no data about you. Under its terms Groq may not use it to train models. By default it stores no requests, but for outages it may keep logs for up to 30 days. This can be turned off in the Groq console (Data Controls, Zero Data Retention).</string>
-    <string name="ai_anthropic_privacy">Only the note text goes to Anthropic (USA), with no recording and no data about you. Under its commercial terms Anthropic does not train models on API data and deletes requests automatically within 30 days. It keeps longer only those flagged as breaking its rules (as of Nov 2026).</string>
-    <string name="ai_openai_privacy">Only the note text goes to OpenAI (USA), with no data about you. API data is not used to train models unless you opt in. OpenAI keeps it for up to 30 days to detect abuse (as of Nov 2026).</string>
-    <string name="ai_gemini_privacy">Only the note text goes to Google, with no recording and no data about you. On the paid plan Google does not use it to improve its products and keeps it for a limited time only to detect abuse. On the free plan (if your project has one), outside the EEA, Switzerland and the UK, Google may use the text and let people read it. Then do not dictate sensitive data (as of Nov 2026).</string>
+    <string name="ai_groq_privacy">Only the card text goes to Groq (USA), with no data about you. Under its terms Groq may not use it to train models. By default it stores no requests, but for outages it may keep logs for up to 30 days. This can be turned off in the Groq console (Data Controls, Zero Data Retention).</string>
+    <string name="ai_anthropic_privacy">Only the card text goes to Anthropic (USA), with no recording and no data about you. Under its commercial terms Anthropic does not train models on API data and deletes requests automatically within 30 days. It keeps longer only those flagged as breaking its rules (as of Nov 2026).</string>
+    <string name="ai_openai_privacy">Only the card text goes to OpenAI (USA), with no data about you. API data is not used to train models unless you opt in. OpenAI keeps it for up to 30 days to detect abuse (as of Nov 2026).</string>
+    <string name="ai_gemini_privacy">Only the card text goes to Google, with no recording and no data about you. On the paid plan Google does not use it to improve its products and keeps it for a limited time only to detect abuse. On the free plan (if your project has one), outside the EEA, Switzerland and the UK, Google may use the text and let people read it. Then do not dictate sensitive data (as of Nov 2026).</string>
     <string name="ai_how_key">How to get a key</string>
     <string name="ai_get_key">Create a key</string>
     <string name="ai_how_groq_1">Tap “Create a key” and the Groq console opens. Create an account (e-mail, Google or GitHub).</string>
@@ -179,16 +181,16 @@
     <string name="ai_key_delete">Delete</string>
     <string name="ai_key_delete_confirm">Really delete?</string>
     <string name="ai_key_set">saved: ••••%1$s</string>
-    <string name="ai_key_not_set">not set</string>
+    <string name="ai_key_not_set">not saved</string>
     <string name="ai_key_saved_note">Saved in the phone’s vault</string>
     <string name="ai_key_deleted_note">Deleted from the phone’s vault</string>
     <string name="ai_key_hint">The key is encrypted in the phone’s vault (Android Keystore), never in a plain file, and goes only to this provider. The screen shows the last 4 characters, and the whole key after “Show key”.</string>
     <string name="ai_no_key">The key is missing, and without it AI does not work.</string>
-    <string name="ai_used_up_app">The daily limit from the settings is used up (requests: %1$d). Tapedo asks again tomorrow.</string>
-    <string name="ai_used_up_provider">%1$s says its daily limit is used up. Tapedo asks again tomorrow.</string>
+    <string name="ai_used_up_app">The daily limit from the settings is used up (requests: %1$d). Try again tomorrow.</string>
+    <string name="ai_used_up_provider">%1$s says its daily limit is used up. Try again tomorrow.</string>
     <string name="ai_model">Model</string>
     <string name="ai_model_hint">An empty field means the default model %1$s. Model names are on the provider’s site.</string>
-    <string name="ai_model_saved">✓ Saved</string>
+    <string name="ai_model_saved">Saved</string>
     <string name="ai_free_models_fetch">Show free models</string>
     <string name="ai_free_models_fetching">Getting the list from the provider…</string>
     <string name="ai_free_models">Tap a free model to pick it:</string>
@@ -207,7 +209,7 @@
     <string name="ai_topup_wrong">Type an amount in dollars, e.g. 5 or 20.50 (0.01 to 10000).</string>
     <string name="ai_spent">Spent since %1$s: about %2$s of %3$s, about %4$s left (about %5$s PLN).</string>
     <string name="ai_spent_periods">On Claude today: %1$s, this month: %2$s.</string>
-    <string name="ai_spent_hint">Tapedo works this out itself from tokens and Claude’s price list (as of Nov 2026), so it is an estimate. The exact balance is in the Claude console, under “Billing”.</string>
+    <string name="ai_spent_hint">Tapedo works this out itself from the length of the text and the answer and Claude’s price list (as of Nov 2026), so it is an estimate. The exact balance is in the Claude console, under “Billing”.</string>
     <string name="ai_low_funds">About %1$s of the %2$s Claude top-up is left, which is less than 10%%. Top up the account before Claude stops answering.</string>
     <string name="ai_low_funds_here">After topping up, type in the new amount above.</string>
     <string name="ai_low_funds_where">After topping up, type in the new amount in Settings, on the “AI” tab, under Claude.</string>
@@ -216,24 +218,24 @@
     <string name="ai_limit_now">Daily limit used: %1$s.</string>
     <string name="ai_limit_app">limit from the settings</string>
     <string name="ai_limit_provider">provider’s limit</string>
-    <string name="ai_limit_all">Until tomorrow the no-AI rules structure the notes.</string>
-    <string name="ai_privacy">Only the note text goes to the AI that writes the cards. The recording, keys, other cards and data about you never go there.</string>
+    <string name="ai_limit_all">Until tomorrow “Refine with AI” will not work - the no-AI rules still write the cards.</string>
+    <string name="ai_privacy">Only the card text goes to the AI that writes the cards. The recording, other providers’ keys, other cards and data about you never go there.</string>
     <string name="ai_problem_key">the key is invalid. Check that it was copied whole, or create a new one.</string>
     <string name="ai_problem_api_off">the API is turned off in the provider’s project. Turn it on there or create a key in a new project (see “How to get a key”).</string>
     <string name="ai_problem_no_free_tier">this Google project has no free plan. Gemini works in it only with billing (aistudio.google.com/billing), and a new key in the same project will not help. Groq stays free.</string>
     <string name="ai_problem_verify">Google wants the project confirmed by phone. Open Google AI Studio (“Create a key”) and verify, or turn on another free provider.</string>
-    <string name="ai_problem_denied">the provider refused this account or project. Check its site (account, billing, e-mail notices) or turn on another provider.</string>
-    <string name="ai_problem_model">the model does not exist or is not available for this account. Pick another free model.</string>
-    <string name="ai_problem_busy">the model is busy at the provider for a moment, because many people use the same free model or a per-minute limit was hit. It is not the daily limit. Tapedo asks it again with the next note. You can also pick another free model.</string>
+    <string name="ai_problem_denied">the provider refused this account or project. Check its site (account, billing, e-mail notices).</string>
+    <string name="ai_problem_model">the model does not exist or is not available for this account. Pick another model or leave the field empty (default model).</string>
+    <string name="ai_problem_busy">the model is busy at the provider for a moment, because many people use the same free model or a per-minute limit was hit. It is not the daily limit. Try again in a moment or pick another free model.</string>
     <string name="ai_problem_busy_claude">Claude got too many requests at once or is overloaded for a moment. Nothing is blocked - your credit is there, try again in a moment.</string>
-    <string name="ai_problem_limit">the provider’s limit is used up. Tapedo asks again tomorrow, or right away after a model change.</string>
-    <string name="ai_problem_cap">the daily limit from the settings is used up. Tapedo asks again tomorrow.</string>
+    <string name="ai_problem_limit">the provider’s limit is used up. Try again tomorrow, or right away after a model change.</string>
+    <string name="ai_problem_cap">the daily limit from the settings is used up. Try again tomorrow.</string>
     <string name="ai_problem_budget">Claude’s daily spending limit from the settings is used up. Raise it in Settings, on the “AI” tab, or ask tomorrow.</string>
     <string name="ai_problem_no_key">the key is missing.</string>
-    <string name="ai_problem_key_unreadable">the saved key could not be read. Try again. The key is not lost, and if this keeps happening, paste it again.</string>
+    <string name="ai_problem_key_unreadable">the saved key couldn’t be read. Try again. The key is not lost, and if this keeps happening, paste it again.</string>
     <string name="ai_problem_offline">there is no connection, or the provider does not answer. Check the connection.</string>
     <string name="ai_problem_answer">the answer came empty or incomplete. Try again or pick another model.</string>
-    <string name="ai_problem_other">the provider reported an error. Try later or turn on another provider.</string>
+    <string name="ai_problem_other">the provider reported an error. Try again later.</string>
     <string name="ai_problem_line">%1$s (%2$s): %3$s</string>
     <string name="ai_provider_answer">Provider’s answer</string>
 
@@ -249,21 +251,21 @@
     <string name="review_remove_card">Delete this card</string>
     <string name="review_save_failed">Couldn’t save the cards. Nothing is lost, so try again.</string>
     <string name="review_save_retry">Try again</string>
-    <string name="review_saved">The cards are already saved. Tap a card to change it. You can also record more or delete.</string>
-    <string name="review_refine">More exact - Claude (about 0.6¢)</string>
-    <string name="review_refine_hint">The same words go once more to Claude Sonnet 5.5, which splits them into cards and spots the types more accurately. The cards you have stay until you pick the new ones.</string>
+    <string name="review_saved">The cards are already saved. Tap a card to change it. You can also record more or delete them.</string>
+    <string name="review_refine">Refine - Claude (about 0.6¢)</string>
+    <string name="review_refine_hint">The same words go to Claude Sonnet 5.5, which splits them into cards and spots the types more accurately. The cards you have stay until you pick the new ones.</string>
     <string name="review_refine_working">Claude is writing the cards…</string>
     <string name="review_refine_failed">Claude did not write the cards, so the ones you have stay.</string>
     <string name="review_refine_offer">Claude’s suggestion</string>
     <string name="review_refine_accept">Use these</string>
-    <string name="review_refine_save_failed">Could not save the AI\'s version - your cards are safe. Try again.</string>
+    <string name="review_refine_save_failed">Couldn’t save the suggestion - your cards are safe. Try again.</string>
     <string name="review_refine_keep">Keep mine</string>
-    <string name="review_retry">More exact with AI</string>
+    <string name="review_retry">Refine with AI</string>
     <string name="review_retry_hint">The same words go to the free AI, which splits them into cards and spots the types more accurately. The cards you have stay until you pick the new ones.</string>
     <string name="review_retry_working">The AI is writing the cards…</string>
     <string name="review_retry_failed">The AI did not write the cards, so the ones you have stay.</string>
     <string name="review_retry_offer">AI’s suggestion</string>
-    <string name="card_refine_free">More exact with AI</string>
+    <string name="card_refine_free">Refine with AI</string>
     <string name="card_refine_free_hint">The card’s text goes to the free AI, which may spot the date, hour and items better. With the box ticked it may also change the type or split the text into several cards. This card stays until you pick the new one.</string>
     <string name="card_refine_hint">The card’s text goes to Claude Sonnet 5.5, which spots the date, hour and items better. With the box ticked it may also change the type or split the text into several cards. This card stays until you pick the new one.</string>
     <string name="card_refine_other_kinds">May change the type and split</string>
@@ -308,7 +310,7 @@
     <string name="search_none">Nothing matches “%s” behind this divider.</string>
     <string name="strip_progress_desc">%1$d of %2$d ticked</string>
     <string name="locked_notes_title">Old cards can’t be read</string>
-    <string name="locked_notes_body">Android lost the key they were encrypted with (it can happen after a system update or a screen lock change), so Tapedo started with an empty stack. The encrypted files were not deleted. They stay in the app’s data, but nobody can read them without the key.</string>
+    <string name="locked_notes_body">Android lost the key they were encrypted with (it can happen after a system update or a screen lock change), so Tapedo started with an empty box. The encrypted files were not deleted. They stay in the app’s data, but nobody can read them without the key. If you have a backup file of your cards, restore it in Settings, on the “About” tab.</string>
     <string name="locked_notes_ok">Got it</string>
 
     <!-- Card -->
@@ -358,13 +360,12 @@
     <string name="editor_remove_item">Remove item %d</string>
     <string name="editor_add_item">Add item</string>
     <string name="editor_delete">Delete card</string>
-    <string name="editor_options_show">Show settings</string>
-    <string name="editor_options_hide">Hide settings</string>
+    <string name="editor_options_show">More options</string>
+    <string name="editor_options_hide">Fewer options</string>
 
     <!-- Preview (one saved card on the whole screen) -->
     <string name="preview_add_voice">Add by voice</string>
     <string name="preview_add_stop">Stop adding</string>
-    <string name="preview_add_hint_list">Say what to add to the list, e.g. “butter and eggs”.</string>
     <string name="preview_add_hint_text">What you say is added at the end of the text.</string>
     <string name="preview_adding">Adding…</string>
     <!-- First steps -->
@@ -384,7 +385,7 @@
     <string name="first_steps_priority_body">Each tape has its own colour and pattern. Change the priority after opening the card. Ideas have no priority.</string>
     <string name="first_steps_priority_high">High - stripes. Say “urgent” or “important” in the recording.</string>
     <string name="first_steps_priority_medium">Medium - dots.</string>
-    <string name="first_steps_priority_low">Low - plain. Every new card starts like this.</string>
+    <string name="first_steps_priority_low">Low - plain. Every new card gets this tape.</string>
     <string name="first_steps_settings_title">Settings</string>
     <string name="first_steps_settings_body">Change the recording length, the pause that starts a new list item, the speech language, the “Paper” or “Panel” theme and the text size here. AI is not needed, because without it the phone writes the cards itself. Show these tips again on the “About” tab.</string>
     <string name="settings_first_steps">Show first steps</string>
@@ -392,4 +393,36 @@
     <string name="home_hint_task">Say when, e.g. tomorrow</string>
     <string name="search_open">Search cards</string>
     <string name="search_close">Close search</string>
+    <!-- Backup of the cards (Settings, About) -->
+    <string name="backup_title">Backup of the cards</string>
+    <string name="backup_about">All cards in one file, encrypted with a password you make up yourself. You save the file wherever you like - on the phone or in Google Drive. Without the password nobody can read it, you included - so remember it. Restoring only adds cards, it never replaces any.</string>
+    <string name="backup_save">Save a backup to a file</string>
+    <string name="backup_restore">Restore from a file</string>
+    <string name="backup_password">Backup password</string>
+    <string name="backup_password_hint">at least %d characters</string>
+    <string name="backup_repeat">Repeat the password</string>
+    <string name="backup_too_short">The password is too short - at least %d characters.</string>
+    <string name="backup_mismatch">The passwords differ.</string>
+    <string name="backup_pick_place">Choose where to save</string>
+    <string name="backup_file_name">Tapedo-backup-%1$s.%2$s</string>
+    <string name="backup_file_password">Password of this backup</string>
+    <string name="backup_do_restore">Restore the cards</string>
+    <string name="backup_wrong_password">This password does not open this backup (or the file is damaged). Check the password and try again.</string>
+    <string name="backup_working">One moment… encryption takes a second or two.</string>
+    <plurals name="backup_saved">
+        <item quantity="one">Backup saved: %d card.</item>
+        <item quantity="other">Backup saved: %d cards.</item>
+    </plurals>
+    <plurals name="backup_restored">
+        <item quantity="one">Restored %d card.</item>
+        <item quantity="other">Restored %d cards.</item>
+    </plurals>
+    <plurals name="backup_already_there">
+        <item quantity="one">%d was already in Tapedo.</item>
+        <item quantity="other">%d were already in Tapedo.</item>
+    </plurals>
+    <string name="backup_failed_file">The file couldn’t be saved or read. Check the phone’s free space or the connection to Drive and try again.</string>
+    <string name="backup_failed_database">The cards couldn’t be read or written in Tapedo. Try again - cards already restored will not repeat.</string>
+    <string name="backup_not_a_backup">This is not a Tapedo backup. Pick a file ending in .tapedo.</string>
+    <string name="backup_newer">A newer version of Tapedo made this backup - update the app and try again.</string>
 </resources>

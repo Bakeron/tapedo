@@ -111,7 +111,6 @@ input::placeholder, textarea::placeholder { color: var(--onSurfaceVariant); opac
 .labelTape { align-self: flex-start; background: var(--primary); color: var(--onPrimary); border-radius: 1px; padding: 3px 10px; text-transform: uppercase; letter-spacing: calc(2.4px * var(--ts)); text-shadow: 0 var(--emboss) 0 rgba(0,0,0,.35); }
 
 /* RubberStamp. */
-.stamp { align-self: flex-end; color: var(--stamp); border: 1.5px solid var(--stamp); border-radius: 3px; padding: 2px 7px; opacity: .9; text-transform: uppercase; letter-spacing: calc(1.6px * var(--ts)); font-weight: 700; }
 
 /* ---------- Home ---------- */
 .topRow { padding: 4px 4px 0 20px; justify-content: space-between; flex: none; }
