@@ -90,7 +90,7 @@ internal fun BottomStrip(
         },
         transitionSpec = {
             if (still) {
-                EnterTransition.None togetherWith ExitTransition.None
+                EnterTransition.None togetherWith ExitTransition.None using null
             } else {
                 // One strip after another: the old one leaves first, so the two never show at once.
                 val wait = if (initialState != null && targetState != null) STRIP_OUT_MS else 0

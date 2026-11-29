@@ -49,6 +49,11 @@ class KeystoreCipher(private val alias: String) {
         }
     }
 
+    /** Removes the Keystore key itself - everything encrypted with it can never be read again. */
+    fun deleteKey() {
+        KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }.deleteEntry(alias)
+    }
+
     private fun existingKey(): SecretKey? =
         KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }.getKey(alias, null) as? SecretKey
 

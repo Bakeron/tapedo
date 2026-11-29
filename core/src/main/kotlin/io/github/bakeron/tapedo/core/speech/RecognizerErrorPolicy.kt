@@ -76,9 +76,12 @@ object RecognizerErrorPolicy {
      * recognizer's own microphone instead of failing: an error that is not about silence, language,
      * permission or "busy", before anything at all was heard from Tapedo's audio. Offline a "network"
      * error cannot be about the network, so it counts too.
+     * @param glitch a "client" or "service disconnected" error - they come after a quick restart or a long
+     * think before the first word, not from a recognizer that refuses the audio; counting them sent phones
+     * to the old way (which loses the first word after a pause) until the next version (author 26.11.2026).
      */
-    fun ownAudioRefused(error: RecognizerErrorKind, offline: Boolean, heardAnything: Boolean): Boolean =
-        !heardAnything && (error == RecognizerErrorKind.OTHER || (offline && error == RecognizerErrorKind.NETWORK))
+    fun ownAudioRefused(error: RecognizerErrorKind, offline: Boolean, heardAnything: Boolean, glitch: Boolean = false): Boolean =
+        !glitch && !heardAnything && (error == RecognizerErrorKind.OTHER || (offline && error == RecognizerErrorKind.NETWORK))
 
     private fun speechErrorOf(error: RecognizerErrorKind): SpeechError = when (error) {
         RecognizerErrorKind.NO_PERMISSION -> SpeechError.NO_PERMISSION

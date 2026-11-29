@@ -69,9 +69,15 @@
     <string name="settings_online_speech_always">Always</string>
     <string name="settings_online_speech_never">Never</string>
     <string name="settings_online_speech_hint">By default “Never” - your voice stays on the phone and nothing goes to Google. When the offline pack for the speech language is missing, Tapedo shows how to download it. With “Ask” it asks before sending your voice to Google.</string>
-    <string name="settings_online_speech_more">On phones with on-device recognition (usually Android 12 and newer) your voice never leaves the phone without your consent. On others the system may go online by itself.</string>
-    <string name="settings_online_speech_no_ondevice">This phone cannot recognise speech on the phone itself, so the system may send your voice to Google by itself, without asking. Tapedo cannot block that.</string>
+    <string name="settings_online_speech_more">On phones with on-device recognition (usually Android 12 and newer) your voice never leaves the phone without your consent. On others Tapedo does not record with “Never”, because the system could go online by itself.</string>
+    <string name="settings_online_speech_no_ondevice">This phone cannot recognise speech on the phone itself. With “Never” Tapedo does not record on it. With “Ask” or “Always” Google recognises your speech online.</string>
+    <string name="record_blocked_title">No recording without the internet here</string>
+    <string name="record_blocked_why">Android cannot recognise speech on this phone itself, and Tapedo’s Settings say “Online recognition: Never”. The system could send your voice to Google without asking, so Tapedo does not record.</string>
+    <string name="record_blocked_how">What you can do: in Tapedo’s Settings pick “Ask” or “Always” - then Google recognises your speech online. On Android 12 and newer you can also search the phone’s settings for “offline speech recognition”, download your language and come back to Tapedo.</string>
+    <string name="record_blocked_settings">Open Tapedo settings</string>
     <string name="settings_save_failed">Couldn’t save the change. Try again.</string>
+    <string name="settings_keys_failing">The phone cannot read or save the AI keys - this can happen after an Android update. If it keeps happening, clear the saved keys and paste them again. Your notes stay as they are.</string>
+    <string name="settings_keys_clear">Clear saved AI keys</string>
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_size_hint">Makes the text in Tapedo bigger or smaller, on top of the text size set on the phone.</string>
     <string name="settings_theme">Theme</string>
@@ -219,6 +225,7 @@
     <string name="ai_problem_denied">the provider refused this account or project. Check its site (account, billing, e-mail notices) or turn on another provider.</string>
     <string name="ai_problem_model">the model does not exist or is not available for this account. Pick another free model.</string>
     <string name="ai_problem_busy">the model is busy at the provider for a moment, because many people use the same free model or a per-minute limit was hit. It is not the daily limit. Tapedo asks it again with the next note. You can also pick another free model.</string>
+    <string name="ai_problem_busy_claude">Claude got too many requests at once or is overloaded for a moment. Nothing is blocked - your credit is there, try again in a moment.</string>
     <string name="ai_problem_limit">the provider’s limit is used up. Tapedo asks again tomorrow, or right away after a model change.</string>
     <string name="ai_problem_cap">the daily limit from the settings is used up. Tapedo asks again tomorrow.</string>
     <string name="ai_problem_budget">Claude’s daily spending limit from the settings is used up. Raise it in Settings, on the “AI” tab, or ask tomorrow.</string>
@@ -249,6 +256,7 @@
     <string name="review_refine_failed">Claude did not write the cards, so the ones you have stay.</string>
     <string name="review_refine_offer">Claude’s suggestion</string>
     <string name="review_refine_accept">Use these</string>
+    <string name="review_refine_save_failed">Could not save the AI\'s version - your cards are safe. Try again.</string>
     <string name="review_refine_keep">Keep mine</string>
     <string name="review_retry">More exact with AI</string>
     <string name="review_retry_hint">The same words go to the free AI, which splits them into cards and spots the types more accurately. The cards you have stay until you pick the new ones.</string>

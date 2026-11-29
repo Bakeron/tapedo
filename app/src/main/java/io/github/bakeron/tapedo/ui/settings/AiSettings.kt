@@ -191,7 +191,13 @@ fun problemText(p: Problem): String = stringResource(
 fun ProblemView(problem: AiProblem, modifier: Modifier = Modifier) {
     var open by rememberSaveable(problem) { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Warning(stringResource(R.string.ai_problem_line, providerName(problem.provider), problem.model, problemText(problem.problem)))
+        // The "busy" text speaks of free models shared by many people - Claude is paid, so it gets its own.
+        val text = if (problem.problem == Problem.BUSY && problem.provider == AiProvider.ANTHROPIC) {
+            stringResource(R.string.ai_problem_busy_claude)
+        } else {
+            problemText(problem.problem)
+        }
+        Warning(stringResource(R.string.ai_problem_line, providerName(problem.provider), problem.model, text))
         if (problem.providerMessage.isNotBlank()) {
             Unfold(stringResource(R.string.ai_provider_answer), open, Modifier.padding(start = 26.dp)) { open = !open }
             Fold(open) {

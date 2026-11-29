@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.delay
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -99,6 +100,9 @@ fun CardScreen(
     appending: Boolean,
     actionFailed: Boolean,
     askOnline: Boolean,
+    /** See [HomeScreen]: no "Add by voice" on this phone with "Online: never", a note instead. */
+    recordBlocked: Boolean = false,
+    onOpenSettings: () -> Unit = {},
     onChange: (Note) -> Unit,
     onBack: () -> Unit,
     onDelete: () -> Unit,
@@ -123,7 +127,7 @@ fun CardScreen(
     // "Back" while adding by voice works like the key: cancels "3, 2, 1", afterwards stops and adds what was said.
     // Only then does it go back.
     val counting = active != null && active.countdown > 0
-    BackHandler(onBack = if (active != null) onStopAppend else onBack)
+    BackHandler(enabled = LocalBackActive.current, onBack = if (active != null) onStopAppend else onBack)
 
     // The screen must not dim or lock mid-sentence.
     val view = LocalView.current
@@ -165,6 +169,7 @@ fun CardScreen(
     // "Show settings" unfolded below the screen's edge and seemed to do nothing (author 21.11.2026): the view
     // follows the unfolding down, frame by frame, also while the keyboard slides away.
     var optionsOpened by remember { mutableIntStateOf(0) }
+    var optionsOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(optionsOpened) {
         if (optionsOpened == 0) return@LaunchedEffect
         val start = withFrameNanos { it }
@@ -178,6 +183,20 @@ fun CardScreen(
     var previewing by rememberSaveable { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
+    // One thing at a time (author 26.11.2026): while the AI works on the card or its version waits for a yes, the
+    // card takes no typing and no voice - "Use this" would throw those words away.
+    val aiHolds = refine?.state is RecordingState.Refine.Working || refine?.state is RecordingState.Refine.Offer
+    LaunchedEffect(aiHolds) {
+        if (aiHolds) {
+            keyboard?.hide()
+            focus.clearFocus()
+        }
+    }
+    val held by animateFloatAsState(
+        targetValue = if (aiHolds) 1f else 0f,
+        animationSpec = if (reduceMotion) snap() else tween(FOLD_MS.toInt()),
+        label = "card held by AI",
+    )
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -240,7 +259,7 @@ fun CardScreen(
                             onClick = onRecordKey,
                             style = PaperButtonStyle.FILLED,
                             // A card whose first save failed has nothing in the database to add to yet.
-                            enabled = active == null && !appending && note.id != 0L,
+                            enabled = active == null && !appending && note.id != 0L && !aiHolds,
                             modifier = if (listCard) Modifier else Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         )
                     }
@@ -250,19 +269,31 @@ fun CardScreen(
                         animationSpec = if (reduceMotion) snap() else tween(FOLD_MS.toInt()),
                         label = "card haze",
                     )
-                    EditableCard(
-                        note, number, onChange,
-                        modifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            Modifier.blur(8.dp * haze)
-                        } else {
-                            Modifier.graphicsLayer { alpha = 1f - 0.6f * haze }
-                        },
-                        voiceKey = if (listCard) voiceKey else null,
-                    )
+                    Box {
+                        EditableCard(
+                            note, number, onChange,
+                            modifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                Modifier.blur(8.dp * haze)
+                            } else {
+                                Modifier.graphicsLayer { alpha = 1f - 0.6f * haze }
+                            }.graphicsLayer { alpha = 1f - 0.35f * held },
+                            // Gone, not greyed, on a phone that cannot record here - the note below says why.
+                            voiceKey = if (listCard && !recordBlocked) voiceKey else null,
+                        )
+                        // Over the card while the AI holds it: the topmost layer takes the touches, so the fields under it
+                        // get none - nothing is consumed, so the view still scrolls by finger.
+                        if (aiHolds) {
+                            Box(
+                                Modifier.matchParentSize().pointerInput(Unit) {
+                                    awaitPointerEventScope { while (true) awaitPointerEvent() }
+                                },
+                            )
+                        }
+                    }
 
                     // Under a text card the hint and the key; "adding" after a recording. All of it, "More exact" and
                     // the settings fold away while recording (author 26.11.2026) and come back after.
-                    Fold(active == null && (appending || !listCard)) {
+                    Fold(active == null && (appending || !listCard) && !recordBlocked) {
                         Column(
                             Modifier
                                 .fillMaxWidth()
@@ -279,6 +310,9 @@ fun CardScreen(
                             if (!listCard) Box(Modifier.padding(top = 8.dp)) { voiceKey() }
                         }
                     }
+                    Fold(recordBlocked && active == null) {
+                        NoOfflineSpeech(onOpenSettings, Modifier.padding(top = GAP))
+                    }
                     Fold(active == null) {
                         Column {
                             // "More exact" for every card (author 26.11.2026): the AI's version waits for a yes.
@@ -294,7 +328,8 @@ fun CardScreen(
 
                             // "Delete card" scrolls with the rest, next to "Share" at the very end - far from the ticks.
                             CardOptions(
-                                note, onChange, onDelete, Modifier.padding(top = GAP).padding(horizontal = 4.dp, vertical = 8.dp),
+                                note, onChange, onDelete, optionsOpen, { optionsOpen = it },
+                                Modifier.padding(top = GAP).padding(horizontal = 4.dp, vertical = 8.dp),
                                 onOpened = { optionsOpened++ },
                             )
                         }

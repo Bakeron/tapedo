@@ -25,6 +25,14 @@ class SilenceCountdownTest {
     }
 
     @Test
+    fun `the final form of a phrase is not new words`() {
+        val c = SilenceCountdown(7_000)
+        c.heard("kupić mleko", 1_000)
+        c.heard("Kupić mleko.", 5_000) // tidied up seconds after the last word
+        assertTrue(c.isOver(8_000))
+    }
+
+    @Test
     fun `nothing said counts from the start`() {
         val c = SilenceCountdown(3_000)
         assertFalse(c.isOver(2_999))

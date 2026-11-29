@@ -256,9 +256,19 @@ class NoteStructurerTest {
         val gateway = Gateway(mapOf(ANTHROPIC to fails(Problem.LIMIT, "rate_limit_error")))
         val refined = structurer(gateway, usage).refine("kup mleko", claude, null, today, 0L)
         val failed = refined as Refined.Failed
-        assertEquals(Problem.LIMIT, failed.problem.problem)
+        assertEquals("a moment's wait, not tomorrow", Problem.BUSY, failed.problem.problem)
         assertEquals("claude-sonnet-5-5", failed.problem.model)
-        assertTrue(usage.limitHit(ANTHROPIC, today))
+        assertFalse(usage.limitHit(ANTHROPIC, today))
+    }
+
+    @Test
+    fun `Claude is never rested until tomorrow - while the top-up lasts it may be asked`() = runTest {
+        val usage = MemoryAiUsage()
+        usage.markLimit(ANTHROPIC, today) // left by an older version
+        val gateway = Gateway(mapOf(ANTHROPIC to { cards }))
+        val refined = structurer(gateway, usage).refine("kup mleko", claude, null, today, 0L)
+        assertTrue(refined is Refined.Cards)
+        assertEquals(listOf(ANTHROPIC), gateway.asked)
     }
 
     @Test

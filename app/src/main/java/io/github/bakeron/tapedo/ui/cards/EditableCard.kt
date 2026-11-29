@@ -42,7 +42,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -234,13 +233,15 @@ fun CardOptions(
     note: Note,
     onChange: (Note) -> Unit,
     onDelete: () -> Unit,
+    /** Kept by the caller: the options fold away while adding by voice and come back as they were (author 26.11.2026). */
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onOpened: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val locale = appLocale()
     val today = rememberToday()
-    var open by rememberSaveable { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     Column(modifier) {
@@ -251,8 +252,8 @@ fun CardOptions(
                 // (author 21.11.2026) - the keyboard slides away first.
                 keyboard?.hide()
                 focus.clearFocus()
-                open = !open
-                if (open) onOpened()
+                onOpenChange(!open)
+                if (!open) onOpened()
             },
             modifier = Modifier.fillMaxWidth(),
         )

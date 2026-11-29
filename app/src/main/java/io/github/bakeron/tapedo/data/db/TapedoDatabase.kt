@@ -63,15 +63,22 @@ abstract class TapedoDatabase : RoomDatabase() {
         /** Renames the database files to "tapedo-locked-<time>.db*" (the home screen tells the user once). */
         private fun setAside(context: Context, dbFile: File, files: Files) {
             val suffix = "locked-${System.currentTimeMillis()}"
+            // The notice comes first: made after the renames and failing, the next start would quietly open
+            // a fresh database and the user would never hear about the notes set aside.
+            val notice = File(dbFile.parentFile, files.lockedNotice)
+            notice.createNewFile()
+            var renamed = false
             for (side in SQLITE_SIDE_FILES) {
                 val f = File(dbFile.path + side)
-                if (f.exists() && !f.renameTo(File(dbFile.parentFile, "${files.base}-$suffix.db$side"))) {
+                if (!f.exists()) continue
+                if (!f.renameTo(File(dbFile.parentFile, "${files.base}-$suffix.db$side"))) {
+                    if (!renamed) notice.delete() // nothing was set aside yet
                     // Opening a new database over the old file would fail anyway - better to retry later.
                     throw IOException("Could not set aside ${f.name}")
                 }
+                renamed = true
             }
             DatabasePassphrase.setAside(context, suffix, files.passphrase)
-            File(dbFile.parentFile, files.lockedNotice).createNewFile()
         }
 
         /** True when notes were set aside after a lost key and the user has not been told yet. */

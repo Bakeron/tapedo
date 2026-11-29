@@ -12,6 +12,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.core.os.HandlerCompat
 import io.github.bakeron.tapedo.core.speech.ListeningMode
 import io.github.bakeron.tapedo.core.speech.RecognizerErrorKind
 import io.github.bakeron.tapedo.core.speech.RecognizerErrorPolicy
@@ -90,6 +91,9 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
         }
 
     override fun listen(languageTag: String, allowOnline: Boolean, skipFirstMs: Long, pauseMillis: Long?): Flow<SpeechEvent> = callbackFlow {
+        // Tags this recording's timers on the shared [main] handler: closing it removes only its own, never
+        // those of a recording started right after it.
+        val session = Any()
         val onDevice = onDeviceAvailable()
         if (!onDevice && !SpeechRecognizer.isRecognitionAvailable(context)) {
             trySend(SpeechEvent.Failed(SpeechError.NOT_AVAILABLE))
@@ -110,7 +114,13 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
             null
         }
 
-        var recognizer = newRecognizer(onDevice)
+        // Nothing below has reached awaitClose yet - the microphone opened above must not stay on.
+        var recognizer = try {
+            newRecognizer(onDevice)
+        } catch (e: Exception) {
+            mic?.close()
+            throw e
+        }
         // Pauses become commas by the clock, not by where the recognizer ends its phrases. Some
         // recognizers end a phrase with "no match" (or an empty result) after showing it - what the
         // user saw on screen is still kept.
@@ -134,6 +144,8 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
         var sessionReady = false
         // Where the recognizer said the phrase ended in this session (-1: not yet).
         var phraseEndPos = -1L
+        // Continuous session: audio up to here already came back as text (-1: nothing yet in this session).
+        var heardToPos = -1L
         // Some words came back - the recognizer does take Tapedo's audio.
         var heardAnything = false
         // Errors that look like "this recognizer refuses Tapedo's audio", before anything was heard.
@@ -150,6 +162,29 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
         }
 
         /**
+         * A recognizer or microphone that throws (rare platform bugs) ends the recording with what was heard so
+         * far, instead of closing the app from a main-thread callback; awaitClose still closes both.
+         */
+        fun guarded(block: () -> Unit) {
+            try {
+                block()
+            } catch (e: Exception) {
+                if (closed) return
+                if (transcript.isEmpty()) {
+                    trySend(SpeechEvent.Failed(SpeechError.OTHER))
+                    close()
+                } else {
+                    finish()
+                }
+            }
+        }
+
+        /** Runs [block] on the main thread after [delayMs], unless this recording has closed meanwhile. */
+        fun later(delayMs: Long, block: () -> Unit) {
+            HandlerCompat.postDelayed(main, { if (!closed) guarded(block) }, session, delayMs)
+        }
+
+        /**
          * Own microphone: a session is over - the next one starts a little before where this one stopped
          * hearing, so nothing said in between is lost. A session that heard nothing because it failed is
          * replayed whole. Returns true when, after "stop", recorded audio is still left for another session.
@@ -158,7 +193,9 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
             val m = mic ?: return false
             val boundary = when {
                 phraseEndPos >= 0 -> phraseEndPos
-                failed || !sessionReady -> sessionFrom
+                // A glitch in the middle of a long session replays only what has not come back as text yet -
+                // from the session start it typed the last phrases a second time.
+                failed || !sessionReady -> maxOf(sessionFrom, heardToPos)
                 else -> m.fedPos()
             }
             m.endSession()
@@ -177,6 +214,7 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
             speaking = false
             sessionReady = false
             phraseEndPos = -1
+            heardToPos = -1
             sessionFrom = nextFrom
             recognizer.startListening(
                 Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -218,7 +256,7 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
                 listening = false
                 trySend(SpeechEvent.Listening(false))
             }
-            main.postDelayed({ if (!closed) block() }, RESTART_DELAY_MS)
+            later(RESTART_DELAY_MS, block)
         }
 
         val listener = object : RecognitionListener {
@@ -263,6 +301,8 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
                 }
                 val text = segmentResults.firstResult()
                 speaking = false
+                // Where this phrase ended - its end of speech, or (not said) all the audio fed so far.
+                mic?.let { m -> heardToPos = maxOf(heardToPos, if (phraseEndPos >= 0) phraseEndPos else m.fedPos()) }
                 // A segment is not a session end: the next phrase is in the same audio.
                 phraseEndPos = -1
                 if (!text.isNullOrBlank()) {
@@ -302,7 +342,7 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
                 val kind = kindOf(error)
                 if (kind != RecognizerErrorKind.SILENCE) failuresInRow++
                 val m = mic
-                if (m != null && RecognizerErrorPolicy.ownAudioRefused(kind, offline, heardAnything)) {
+                if (m != null && RecognizerErrorPolicy.ownAudioRefused(kind, offline, heardAnything, glitch = error in GLITCH_ERRORS)) {
                     // Once may be a glitch - the same audio is tried again. Twice: this recognizer refuses
                     // audio from an app, so the recording goes on with its own microphone (old way).
                     sessionEnded(failed = true)
@@ -344,9 +384,7 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
                 }
             }
         }
-        recognizer.setRecognitionListener(listener)
-
-        stopRequest = {
+        val stopThis: () -> Unit = {
             if (!stopping) {
                 stopping = true
                 val m = mic
@@ -360,24 +398,29 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
                     // itself, which finishes the recording at once (see onResults / start). Nothing being
                     // spoken - nothing to wait for.
                     if (speaking) {
-                        main.postDelayed({ recognizer.stopListening() }, STOP_TAIL_MS)
+                        later(STOP_TAIL_MS) { recognizer.stopListening() }
                     } else {
-                        recognizer.stopListening()
+                        guarded { recognizer.stopListening() }
                     }
                 }
                 // A recognizer that never answers the stop must not leave the recording hanging.
-                main.postDelayed({
+                later(if (m != null) STOP_OWN_MIC_GRACE_MS else STOP_TAIL_MS + STOP_GRACE_MS) {
                     transcript.phraseEnded(null, now())
                     finish()
-                }, if (m != null) STOP_OWN_MIC_GRACE_MS else STOP_TAIL_MS + STOP_GRACE_MS)
+                }
             }
         }
-        start()
+        stopRequest = stopThis
+        guarded {
+            recognizer.setRecognitionListener(listener)
+            start()
+        }
 
         awaitClose {
             closed = true
-            stopRequest = null
-            main.removeCallbacksAndMessages(null)
+            // A recording started meanwhile has its own stop - only this one's is cleared.
+            if (stopRequest === stopThis) stopRequest = null
+            main.removeCallbacksAndMessages(session)
             recognizer.destroy()
             mic?.close()
         }
@@ -440,6 +483,7 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
         const val KEY_OWN_AUDIO_REFUSED_IN = "own_audio_refused_in"
         const val OWN_AUDIO_TRIES = 2
         val SILENCE_ERRORS = setOf(SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+        val GLITCH_ERRORS = setOf(SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_SERVER_DISCONNECTED)
         val LANGUAGE_ERRORS = setOf(
             SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
             SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,

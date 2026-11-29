@@ -57,6 +57,13 @@ class KeystoreSecretStore(
         val clean = key?.trim()
         if (clean.isNullOrEmpty()) f.delete() else f.writeAtomically(cipher.encrypt(clean.toByteArray(Charsets.UTF_8)))
     }
+
+    /** The files first, then the Keystore key - a broken key would also refuse to encrypt a newly pasted one. */
+    override suspend fun clearAll() = withContext(Dispatchers.IO) {
+        sweepRemoved()
+        AiProvider.entries.forEach { file(it).delete() }
+        cipher.deleteKey()
+    }
 }
 
 /**

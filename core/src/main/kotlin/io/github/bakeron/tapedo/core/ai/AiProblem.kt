@@ -107,7 +107,7 @@ object ProblemReader {
         // (OpenRouter) - a short wait is enough, so it must not rest the provider until tomorrow.
         if (has(
                 "rate-limited upstream", "temporarily rate-limited", "free-models-per-min", "overloaded",
-                "per minute", "perminute", "(tpm)", "(rpm)",
+                "per minute", "per-minute", "perminute", "(tpm)", "(rpm)",
             )
         ) {
             return Problem.BUSY

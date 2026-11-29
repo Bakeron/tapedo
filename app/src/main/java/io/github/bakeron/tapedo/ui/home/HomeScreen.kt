@@ -83,6 +83,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -124,6 +126,7 @@ import io.github.bakeron.tapedo.ui.cards.TypeMark
 import io.github.bakeron.tapedo.ui.components.Fold
 import io.github.bakeron.tapedo.ui.components.FoldValue
 import io.github.bakeron.tapedo.ui.components.fadeSwap
+import io.github.bakeron.tapedo.speech.rememberOnDeviceRecognition
 import io.github.bakeron.tapedo.ui.components.PaperButton
 import io.github.bakeron.tapedo.ui.components.PaperButtonStyle
 import io.github.bakeron.tapedo.ui.theme.TapedoTheme
@@ -135,6 +138,7 @@ import io.github.bakeron.tapedo.ui.theme.TapedoTheme
 @Composable
 fun HomeRoute(viewModel: HomeViewModel, onOpenSettings: () -> Unit, debugTranscript: String? = null) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val recordBlocked = settings?.onlineSpeech == OnlineSpeech.NEVER && !rememberOnDeviceRecognition()
     val recording by viewModel.recording.collectAsStateWithLifecycle()
     val stack by viewModel.stack.collectAsStateWithLifecycle()
     val editing by viewModel.editing.collectAsStateWithLifecycle()
@@ -228,8 +232,14 @@ fun HomeRoute(viewModel: HomeViewModel, onOpenSettings: () -> Unit, debugTranscr
     var stackQuery by rememberSaveable { mutableStateOf("") }
     // The search line shows only after the magnifier (author 21.11.2026) - the box keeps its room otherwise.
     var searchOpen by rememberSaveable { mutableStateOf(false) }
-    // Each divider keeps its own place in the box.
-    val stackScrolls = remember { stackListStates() }
+    // Each divider keeps its own place in the box - also across a screen turn.
+    val stackScrolls = rememberSaveable(saver = StackScrollsSaver) { stackListStates() }
+    // Each screen keeps its saved state while another is shown: back from a card, the review window does not type
+    // and drop its cards again, and the "Undo" strip's time line goes on where it was.
+    val screens = rememberSaveableStateHolder()
+    val inReview = recording is RecordingState.Structuring || recording is RecordingState.Review
+    LaunchedEffect(inReview) { if (!inReview) screens.removeState(HomeShown.REVIEW.name) }
+    LaunchedEffect(editing?.note?.id) { if (editing == null) screens.removeState(HomeShown.CARD.name) }
     var tourClosed by rememberSaveable(settings?.firstStepsSeen) { mutableStateOf(false) }
     val touring = settings?.firstStepsSeen == false && !tourClosed &&
         screen == HomeShown.BOX && recording !is RecordingState.Active
@@ -258,6 +268,9 @@ fun HomeRoute(viewModel: HomeViewModel, onOpenSettings: () -> Unit, debugTranscr
     ) { target ->
     val edit = editing ?: last[0] as Editing?
     val reviewState = if (screen == HomeShown.REVIEW) recording else last[1] as RecordingState? ?: recording
+    // Only the screen being faded in answers "Back" - the one fading out would swallow a quick second press.
+    CompositionLocalProvider(LocalBackActive provides (target == screen)) {
+    screens.SaveableStateProvider(target.name) {
     when {
         target == HomeShown.CARD && edit != null -> CardScreen(
             note = edit.note,
@@ -267,6 +280,8 @@ fun HomeRoute(viewModel: HomeViewModel, onOpenSettings: () -> Unit, debugTranscr
             appending = appending,
             actionFailed = actionFailed,
             askOnline = settings?.onlineSpeech == OnlineSpeech.ASK,
+            recordBlocked = recordBlocked,
+            onOpenSettings = onOpenSettings,
             onChange = viewModel::changeEditing,
             onBack = viewModel::finishEditing,
             onDelete = viewModel::deleteEditing,
@@ -313,6 +328,7 @@ fun HomeRoute(viewModel: HomeViewModel, onOpenSettings: () -> Unit, debugTranscr
             onMicDenied = viewModel::micDenied,
             onOpenSettings = onOpenSettings,
             askOnline = settings?.onlineSpeech == OnlineSpeech.ASK,
+            recordBlocked = recordBlocked,
             onOnlineOnce = { viewModel.startRecording(allowOnlineOnce = true) },
             onOnlineAlways = viewModel::allowOnlineAlways,
             onDismissError = viewModel::dismissError,
@@ -352,6 +368,8 @@ fun HomeRoute(viewModel: HomeViewModel, onOpenSettings: () -> Unit, debugTranscr
     }
     }
     }
+    }
+    }
     // The shade and the slip fade in and out as one - closed, the last slip stays while it goes.
     val tourShown = remember { intArrayOf(0) }
     if (touring) tourShown[0] = tourStep
@@ -374,6 +392,9 @@ fun HomeRoute(viewModel: HomeViewModel, onOpenSettings: () -> Unit, debugTranscr
 }
 
 private enum class HomeShown { BOX, REVIEW, CARD }
+
+/** False in a home screen that is fading out - its "Back" handlers stand down. */
+internal val LocalBackActive = compositionLocalOf { true }
 
 private const val START_HOLD_MS = 1500L
 private const val KEYS_MS = 160
@@ -400,6 +421,8 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     /** No offline language pack and the setting is "ask" - offer online recognition. */
     askOnline: Boolean = false,
+    /** "Online: never" on a phone with no recognition of its own - no record key, a note instead (author 26.11.2026). */
+    recordBlocked: Boolean = false,
     onOnlineOnce: () -> Unit = {},
     onOnlineAlways: () -> Unit = {},
     onDismissError: () -> Unit = {},
@@ -444,9 +467,10 @@ fun HomeScreen(
 
     // "Back" never closes the app mid-recording (author 11.11.2026): during "3, 2, 1" it cancels (nothing is
     // recorded yet), afterwards it works like "Stop" - the card is made from what was said.
-    BackHandler(enabled = isRecording, onBack = onStopRecording)
+    val backActive = LocalBackActive.current
+    BackHandler(enabled = backActive && isRecording, onBack = onStopRecording)
     // An error note on the box is the last thing that happened - "Back" closes it before leaving the app.
-    BackHandler(enabled = recording is RecordingState.Failed, onBack = onDismissError)
+    BackHandler(enabled = backActive && recording is RecordingState.Failed, onBack = onDismissError)
 
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) onStartRecording() else onMicDenied()
@@ -529,7 +553,16 @@ fun HomeScreen(
           }
         }
     }
-    val controls = @Composable { _: ColumnScope -> RecordControls(recording, kind.takeUnless { auto }, pauseSeconds, onRecordKey) }
+    val controls = @Composable { _: ColumnScope ->
+        val stillKeys = TapedoTheme.reduceMotion
+        AnimatedContent(
+            targetState = recordBlocked && !isRecording,
+            transitionSpec = { fadeSwap(stillKeys) },
+            label = "record key or why not",
+        ) { blocked ->
+            if (blocked) NoOfflineSpeech(onOpenSettings) else RecordControls(recording, kind.takeUnless { auto }, pauseSeconds, onRecordKey)
+        }
+    }
 
     BoxWithConstraints(
         Modifier
@@ -611,6 +644,29 @@ fun HomeScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * In place of the record key when "Online: never" is set and Android cannot recognise speech on this phone: the
+ * system could send the voice to Google by itself, so Tapedo does not record - and says why and what to do.
+ */
+@Composable
+internal fun NoOfflineSpeech(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(R.string.record_blocked_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = TapedoTheme.colors.record,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(stringResource(R.string.record_blocked_why), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.record_blocked_how), style = MaterialTheme.typography.bodySmall)
+        PaperButton(stringResource(R.string.record_blocked_settings), onClick = onOpenSettings, modifier = Modifier.fillMaxWidth())
     }
 }
 

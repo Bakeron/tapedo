@@ -77,9 +77,15 @@
     <string name="settings_online_speech_always">Zawsze</string>
     <string name="settings_online_speech_never">Nigdy</string>
     <string name="settings_online_speech_hint">Domyślnie „Nigdy” - głos zostaje w\u00A0telefonie i\u00A0nic nie idzie do Google. Gdy brakuje pakietu offline dla języka mowy, Tapedo podpowie, jak go pobrać. Przy „Pytaj” najpierw zapyta, zanim wyśle głos do Google.</string>
-    <string name="settings_online_speech_more">Na telefonach z\u00A0rozpoznawaniem na urządzeniu (zwykle Android 12 i\u00A0nowszy) głos bez Twojej zgody nie wychodzi z\u00A0telefonu. Na pozostałych system może sam użyć internetu.</string>
-    <string name="settings_online_speech_no_ondevice">Ten telefon nie rozpoznaje mowy w\u00A0samym telefonie, więc system może wysłać głos do Google sam, bez pytania. Tapedo nie może tego zablokować.</string>
+    <string name="settings_online_speech_more">Na telefonach z rozpoznawaniem na urządzeniu (zwykle Android 12 i nowszy) głos bez Twojej zgody nie wychodzi z telefonu. Na pozostałych przy „Nigdy” Tapedo nie nagrywa, bo system mógłby sam użyć internetu.</string>
+    <string name="settings_online_speech_no_ondevice">Ten telefon nie rozpoznaje mowy w samym telefonie. Przy „Nigdy” Tapedo na nim nie nagrywa. Przy „Pytaj” albo „Zawsze” mowę rozpozna Google przez internet.</string>
+    <string name="record_blocked_title">Tu nie nagrasz bez internetu</string>
+    <string name="record_blocked_why">Android na tym telefonie nie rozpoznaje mowy w samym telefonie, a w Ustawieniach Tapedo jest „Rozpoznawanie przez internet: Nigdy”. System mógłby wysłać głos do Google bez pytania, więc Tapedo nie nagrywa.</string>
+    <string name="record_blocked_how">Co możesz zrobić: w Ustawieniach Tapedo wybierz „Pytaj” albo „Zawsze” - wtedy mowę rozpozna Google przez internet. Na Androidzie 12 i nowszym możesz też w ustawieniach telefonu wyszukać „rozpoznawanie mowy offline”, pobrać język polski i wrócić do Tapedo.</string>
+    <string name="record_blocked_settings">Otwórz Ustawienia Tapedo</string>
     <string name="settings_save_failed">Nie udało się zapisać zmiany. Spróbuj jeszcze raz.</string>
+    <string name="settings_keys_failing">Telefon nie może odczytać albo zapisać kluczy AI - zdarza się po aktualizacji Androida. Jeśli to się powtarza, wyczyść zapisane klucze i wklej je jeszcze raz. Notatki zostają bez zmian.</string>
+    <string name="settings_keys_clear">Wyczyść zapisane klucze AI</string>
     <string name="settings_text_size">Wielkość tekstu</string>
     <string name="settings_text_size_hint">Powiększa albo zmniejsza tekst w\u00A0Tapedo, dodatkowo do wielkości tekstu ustawionej w\u00A0telefonie.</string>
     <string name="settings_percent" translatable="false">%d%%</string>
@@ -239,6 +245,7 @@
     <string name="ai_problem_denied">dostawca odmówił dostępu temu kontu albo projektowi. Zajrzyj na jego stronę (konto, płatności, powiadomienia na e-mail) albo włącz innego dostawcę.</string>
     <string name="ai_problem_model">model nie istnieje albo jest niedostępny dla tego konta. Wybierz inny darmowy model.</string>
     <string name="ai_problem_busy">model jest chwilowo zajęty u\u00A0dostawcy, bo z\u00A0darmowego modelu korzysta naraz wiele osób albo minął limit na minutę. To nie jest dzienny limit. Tapedo zapyta go znowu przy następnej notatce. Możesz też wybrać inny darmowy model.</string>
+    <string name="ai_problem_busy_claude">Claude dostał za dużo zapytań naraz albo jest chwilowo przeciążony. To nie jest blokada - środki są, spróbuj znowu za chwilę.</string>
     <string name="ai_problem_limit">limit u\u00A0dostawcy jest wyczerpany. Tapedo zapyta znowu jutro albo od razu po zmianie modelu.</string>
     <string name="ai_problem_cap">dzienny limit z\u00A0ustawień jest wykorzystany. Tapedo zapyta znowu jutro.</string>
     <string name="ai_problem_budget">dzienny limit wydatków na Claude z\u00A0ustawień jest wykorzystany. Podnieś go w\u00A0Ustawieniach, w\u00A0zakładce „AI”, albo zapytaj jutro.</string>
@@ -271,6 +278,7 @@
     <string name="review_refine_failed">Claude nie ułożył karteczek, więc obecne zostają.</string>
     <string name="review_refine_offer">Propozycja Claude</string>
     <string name="review_refine_accept">Zamień na te</string>
+    <string name="review_refine_save_failed">Nie udało się zapisać propozycji AI - Twoje karteczki są całe. Spróbuj ponownie.</string>
     <string name="review_refine_keep">Zostaw obecne</string>
     <string name="review_retry">Dokładniej z\u00A0AI</string>
     <string name="review_retry_hint">Te same słowa trafią do darmowego AI, które trafniej dzieli na karteczki i\u00A0rozpoznaje rodzaje. Obecne karteczki zostają, dopóki nie wybierzesz nowych.</string>

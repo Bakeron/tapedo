@@ -154,9 +154,15 @@ class RuleBasedStructurer(
      */
     internal fun calendarDate(text: String, today: Long): Long? {
         val named = DAY_MONTH.find(text) ?: MONTH_DAY.find(text)
-        val m = named ?: DATE_DOTS.findAll(text).firstOrNull { !isClockBefore(text, it) } ?: return null
+        if (named != null) return dateOf(named, monthOf(named.groups["mon"]!!.value), today)
+        // "10.30" is no date - the search goes on to a later one ("10.30 ... 12.05") instead of giving up.
+        return DATE_DOTS.findAll(text)
+            .filter { !isClockBefore(text, it) }
+            .firstNotNullOfOrNull { dateOf(it, it.groups["mon"]!!.value.toInt(), today) }
+    }
+
+    private fun dateOf(m: MatchResult, month: Int, today: Long): Long? {
         val day = m.groups["d"]!!.value.toInt()
-        val month = if (named != null) monthOf(m.groups["mon"]!!.value) else m.groups["mon"]!!.value.toInt()
         val year = m.groups["y"]?.value?.toInt()?.let { if (it < 100) 2000 + it else it }
         if (month !in 1..12 || day !in 1..31) return null
         fun valid(y: Int) = EpochDays.fromCivil(y, month, day).takeIf { EpochDays.toCivil(it) == Triple(y, month, day) }
@@ -185,9 +191,21 @@ class RuleBasedStructurer(
         if (m == null) {
             NOON.find(text)?.let { return if (it.value.lowercase().let { w -> w.contains("półn") || w.contains("midnight") }) 0 else 12 * 60 }
             // "zapytaj o drugiej stronie" - "about", not an hour.
-            val w = TIME_WORDS.findAll(text).firstOrNull { !ABOUT_VERB_BEFORE.containsMatchIn(text.substring(0, it.range.first)) }
-                ?: return null
-            return withPartOfDay(HOUR_WORDS.getValue(w.groups["w"]!!.value.lowercase()), text.substring(w.range.last + 1), null)
+            val w = TIME_WORDS.findAll(text).firstOrNull {
+                val before = text.substring(0, it.range.first)
+                !ABOUT_VERB_BEFORE.containsMatchIn(before) &&
+                    (!TALK_VERB_BEFORE.containsMatchIn(before) || PART_OF_DAY_AFTER.containsMatchIn(text.substring(it.range.last + 1)))
+            } ?: return null
+            val after = text.substring(w.range.last + 1)
+            // "o dwunastej pięć", "o siódmej trzydzieści wieczorem" - minutes said as words too.
+            val mm = MINUTE_WORDS_AFTER.find(after)
+            val minute = mm?.let { m ->
+                val tens = m.groups["t"]?.value?.lowercase()?.let { MINUTE_TENS.getValue(it) } ?: 0
+                val units = m.groups["u"]?.value?.lowercase()?.let { MINUTE_UNITS.getValue(it) } ?: 0
+                val alone = m.groups["n"]?.value?.lowercase()?.let { MINUTE_ALONE.getValue(it) } ?: 0
+                (tens + units + alone).toString().padStart(2, '0')
+            }
+            return withPartOfDay(HOUR_WORDS.getValue(w.groups["w"]!!.value.lowercase()), after.substring(mm?.range?.last?.plus(1) ?: 0), minute)
         }
         return withPartOfDay(m.groups["h"]!!.value.toInt(), text.substring(m.range.last + 1), m.groups["m"]?.value)
     }
@@ -227,13 +245,14 @@ class RuleBasedStructurer(
     /** Items said after the list word ("kup mleko i chleb"), or after a colon ("Lista na wyjazd: ..."). */
     internal fun extractItems(sentence: String, trigger: Regex = SHOPPING_TRIGGER): List<String> {
         val match = trigger.find(sentence) ?: return emptyList()
-        val colon = sentence.indexOf(':', match.range.first)
-        val tail = if (colon >= 0) sentence.substring(colon + 1) else sentence.substring(match.range.last + 1)
+        val colon = HEADING_COLON.find(sentence, match.range.first)
+        val tail = if (colon != null) sentence.substring(colon.range.last + 1) else sentence.substring(match.range.last + 1)
         return cleanItems(tail)
     }
 
     private fun cleanItems(phrase: String): List<String> {
-        var tail = phrase.substringAfter(':').replace(TRAILING_PUNCTUATION, "")
+        val colon = HEADING_COLON.find(phrase)
+        var tail = (if (colon != null) phrase.substring(colon.range.last + 1) else phrase).replace(TRAILING_PUNCTUATION, "")
         tail = FILLER.replace(tail, " ")
         tail = NOT_AN_ITEM.replace(tail, " ")
         return tail.split(ITEM_SEPARATOR)
@@ -244,7 +263,7 @@ class RuleBasedStructurer(
 
     /** "Lista na wyjazd: ręczniki, krem" -> "Lista na wyjazd"; null without a colon. */
     private fun titleBeforeColon(sentence: String): String? =
-        sentence.substringBefore(':', "").takeIf { it.isNotBlank() }?.let(::titleFor)
+        HEADING_COLON.find(sentence)?.let { sentence.substring(0, it.range.first) }?.takeIf { it.isNotBlank() }?.let(::titleFor)
 
     internal fun titleOf(body: String): String {
         val first = splitSentences(body).firstOrNull().orEmpty().trimEnd('.', '!', '?')
@@ -276,15 +295,18 @@ class RuleBasedStructurer(
         val WHITESPACE = Regex("\\s+")
         val SENTENCE_END = Regex("(?<=[.!?;])\\s+")
         val TRAILING_PUNCTUATION = Regex("[.!?;]+$")
+        // A heading colon ("Lista na wyjazd: ...") - not the one inside an hour ("pociąg o 7:30").
+        val HEADING_COLON = Regex("(?<!\\d):|:(?!\\d)")
 
         val SHOPPING_TRIGGER = words(
             "kup", "kupić", "kupię", "kupimy", "kupcie", "dokup", "dokupić",
             "zakupy", "zakupów", "lista zakupów", "buy", "shopping", "groceries", "shopping list",
         )
         val SHOPPING_TITLE = words("zakupy", "lista zakupów", "shopping list", "groceries")
+        // No bare "list" / "listy": in Polish that is a letter ("odebrać list polecony") - author 26.11.2026.
         val LIST_TRIGGER = words(
-            "lista", "listę", "listy", "spakować", "spakuj", "do spakowania",
-            "list", "checklist", "packing list", "to-do list", "todo list", "pack",
+            "lista", "listę", "spakować", "spakuj", "do spakowania",
+            "checklist", "packing list", "to-do list", "todo list", "pack",
         )
         val LIST_OR_SHOPPING = Regex(LIST_TRIGGER.pattern + "|" + SHOPPING_TRIGGER.pattern)
 
@@ -311,8 +333,10 @@ class RuleBasedStructurer(
             "natychmiast", "asap", "urgent", "urgently", "important",
         )
         val LOW_PRIORITY = words(
-            "nie pilne", "niepilne", "kiedyś", "bez pośpiechu", "na spokojnie",
-            "not urgent", "someday", "no rush", "low priority",
+            // "to nie jest pilne", "nie ważne" - a negated priority word is low, not high.
+            "nie(?: jest| są| było| bardzo| za bardzo)? (?:pilne|pilnie|pilny|pilna|ważne|ważny|ważna)",
+            "niepilne", "kiedyś", "bez pośpiechu", "na spokojnie",
+            "not(?: that| very| so)? (?:urgent|important)", "someday", "no rush", "low priority",
         )
         // Low first, so "nie pilne" goes as a whole instead of leaving "nie".
         val PRIORITY_WORDS = Regex(LOW_PRIORITY.pattern + "|" + HIGH_PRIORITY.pattern)
@@ -385,6 +409,19 @@ class RuleBasedStructurer(
             "(?iu)(?<!\\p{L})o\\s+(?:godzinie\\s+)?(?<w>" +
                 HOUR_WORDS.keys.sortedByDescending { it.length }.joinToString("|") + ")(?!\\p{L})",
         )
+        // Minutes right after an hour said as a word. A lone unit is only "pięć" - "o drugiej trzy bilety" counts things.
+        val MINUTE_TENS = mapOf("dwadzieścia" to 20, "trzydzieści" to 30, "czterdzieści" to 40, "pięćdziesiąt" to 50)
+        val MINUTE_UNITS = mapOf(
+            "jeden" to 1, "dwa" to 2, "trzy" to 3, "cztery" to 4, "pięć" to 5, "sześć" to 6, "siedem" to 7, "osiem" to 8, "dziewięć" to 9,
+        )
+        val MINUTE_ALONE = mapOf(
+            "dziesięć" to 10, "jedenaście" to 11, "dwanaście" to 12, "trzynaście" to 13, "czternaście" to 14, "piętnaście" to 15,
+            "szesnaście" to 16, "siedemnaście" to 17, "osiemnaście" to 18, "dziewiętnaście" to 19, "pięć" to 5,
+        )
+        val MINUTE_WORDS_AFTER = Regex(
+            "(?iu)^\\s+(?:(?<t>" + MINUTE_TENS.keys.joinToString("|") + ")(?:\\s+(?<u>" + MINUTE_UNITS.keys.joinToString("|") + "))?" +
+                "|(?<n>" + MINUTE_ALONE.keys.joinToString("|") + "))(?!\\p{L})",
+        )
         val NOON = words("w południe", "o północy", "at noon", "at midnight")
 
         // Speech recognition writes hours as digits: "o 10", "o 10:30", "at 9".
@@ -392,19 +429,32 @@ class RuleBasedStructurer(
             "(?iu)(?<!\\p{L})(?<p>o godzinie|na godzinę|godz\\.?|o|at)\\s+(?<h>\\d{1,2})(?:[:.](?<m>\\d{2}))?(?!\\d)",
         )
         // After a plain "o": a locative plural ("o 3 fakturach") or a quantity word means a count, not an hour.
-        val COUNTED_AFTER = Regex("(?iu)^\\s+(\\p{L}+ach|więcej|wiecej|mniej|razy|sztuk|sztuki|procent)(?!\\p{L})")
+        // "o 2 dni", "o 20%", "o 5 zł" - units of time, money and amount count too.
+        val COUNTED_AFTER = Regex(
+            "(?iu)^(\\s*%|\\s+(\\p{L}+ach|więcej|wiecej|mniej|razy|sztuk|sztuki|procent|procenty|procentów|" +
+                "dzień|dni|dnia|tydzień|tygodnie|tygodni|miesiąc|miesiące|miesięcy|rok|lata|lat|" +
+                "godzinę|godziny|godzin|minutę|minuty|minut|zł|złote|złotych|osoby|osób|rzeczy|" +
+                "kg|kilo|litr|litry|litrów)(?!\\p{L}))",
+        )
         // Verbs that take "o" as "about" / "for" - "o" + a number right after them is not an hour.
         val ABOUT_VERB_BEFORE = Regex(
             "(?iu)(?<!\\p{L})(pamiętaj|pamietaj|pamiętać|pamietac|zapomnij|zapomnieć|zapomniec|zapytaj|zapytać|zapytac|" +
-                "spytaj|spytać|spytac|dopytaj|poproś|popros|poprosić|poprosic|proś|pros|prosić|prosic|przypomnij)\\s+$",
+                "spytaj|spytać|spytac|dopytaj|poproś|popros|poprosić|poprosic|proś|pros|prosić|prosic|przypomnij|chodzi)\\s+$",
         )
+        // Thinking and talking take "o" as "about": "myślę o drugiej pracy" is no 2:00. Only for hours said
+        // as words, and a part of the day after still makes it an hour ("mówiłem o drugiej w nocy").
+        val TALK_VERB_BEFORE = Regex(
+            "(?iu)(?<!\\p{L})(po)?(myśl|mysl|rozmaw|porozmaw|mów|mow|powiedz|powiedziec|powiedzieć|opowi|gada|marz)\\p{L}*\\s+$",
+        )
+        val PART_OF_DAY_AFTER = Regex("(?iu)^\\s*(w nocy|wieczorem|wieczór|po południu|rano|nad ranem)")
         // (?!\p{L}) at the end: "2 ampułki" is not 2 a.m.
         val TIME_AM_PM = Regex("(?iu)(?<![\\d:])(?<h>\\d{1,2})(?::(?<m>\\d{2}))?\\s*(?<pm>am|pm|a\\.m\\.|p\\.m\\.)(?!\\p{L})")
         val TIME_COLON = Regex("(?<![\\d:])(?<h>\\d{1,2}):(?<m>\\d{2})(?![\\d:])")
         val EVENING_AFTER = Regex("(?iu)^\\s*(wieczorem|wieczór|po południu|in the evening)")
         val NIGHT_AFTER = Regex("(?iu)^\\s*w nocy")
 
-        val ITEM_SEPARATOR = Regex("(?iu),|\\.\\s+|\\s+(i|oraz|a także|and|plus)\\s+")
+        // "1,5 kg ziemniaków" is one item - a comma between digits is a decimal one.
+        val ITEM_SEPARATOR = Regex("(?iu)(?<!\\d),(?!\\d)|\\.\\s+|\\s+(i|oraz|a także|and|plus)\\s+")
         val FILLER = Regex(
             "(?iu)(?<!\\p{L})(też|jeszcze|trochę|parę|muszę|trzeba|also|some|please|proszę)(?!\\p{L})",
         )

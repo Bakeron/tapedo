@@ -55,6 +55,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -160,7 +162,7 @@ fun CardStack(
     val colors = TapedoTheme.colors
     val reduceMotion = TapedoTheme.reduceMotion
     // "Back" first closes the search - it undoes the last move instead of closing the app.
-    BackHandler(enabled = searchOpen || query.isNotEmpty()) { if (searchOpen) onCloseSearch() else onQueryChange("") }
+    BackHandler(enabled = LocalBackActive.current && (searchOpen || query.isNotEmpty())) { if (searchOpen) onCloseSearch() else onQueryChange("") }
 
     val notes = (stack as? StackState.Loaded)?.notes.orEmpty()
     val counts = remember(notes) { StackTab.entries.associateWith { t -> notes.count(t::holds) } }
@@ -251,6 +253,19 @@ fun CardStack(
 
 /** One remembered place in the box for every divider. */
 internal fun stackListStates(): Map<StackTab, LazyListState> = StackTab.entries.associateWith { LazyListState() }
+
+/** Keeps each divider's place (first card shown and how far into it) across a screen turn. */
+internal val StackScrollsSaver = listSaver<Map<StackTab, LazyListState>, Int>(
+    save = { states ->
+        StackTab.entries.flatMap { t ->
+            val s = states.getValue(t)
+            listOf(s.firstVisibleItemIndex, s.firstVisibleItemScrollOffset)
+        }
+    },
+    restore = { saved ->
+        StackTab.entries.withIndex().associate { (i, t) -> t to LazyListState(saved[2 * i], saved[2 * i + 1]) }
+    },
+)
 
 private const val PILE_OUT_MS = 110
 private const val PILE_IN_MS = 170
@@ -351,9 +366,16 @@ private fun SearchLine(query: String, onChange: (String) -> Unit, modifier: Modi
     val keyboard = LocalSoftwareKeyboardController.current
     val label = stringResource(R.string.search_hint)
     val shape = RoundedCornerShape(3.dp)
-    // Opened by the magnifier: the cursor is in the line and the keyboard comes up, ready to type.
+    // Opened by the magnifier: the cursor is in the line and the keyboard comes up, ready to type. Only then -
+    // back from a card or after a screen turn the line is already out and the keyboard stays down.
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    var focused by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!focused) {
+            focused = true
+            focus.requestFocus()
+        }
+    }
     // The typewriter font sits low in its line - centred line height keeps the hint and the words mid-line.
     val style = MaterialTheme.typography.bodyMedium.copy(
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),

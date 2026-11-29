@@ -1,7 +1,5 @@
 package io.github.bakeron.tapedo.ui.settings
 
-import android.os.Build
-import android.speech.SpeechRecognizer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.AnnotatedString
@@ -85,6 +83,7 @@ import io.github.bakeron.tapedo.core.settings.OnlineSpeech
 import io.github.bakeron.tapedo.core.settings.RecordingEnd
 import io.github.bakeron.tapedo.core.settings.ThemeMode
 import io.github.bakeron.tapedo.core.speech.ListeningMode
+import io.github.bakeron.tapedo.speech.rememberOnDeviceRecognition
 import io.github.bakeron.tapedo.locale.AppLanguage
 import io.github.bakeron.tapedo.report.ReportMail
 import io.github.bakeron.tapedo.ui.cards.RuledText
@@ -104,6 +103,7 @@ fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenLicens
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val ai by viewModel.ai.collectAsStateWithLifecycle()
     val saveFailed by viewModel.saveFailed.collectAsStateWithLifecycle()
+    val keysFailing by viewModel.keysFailing.collectAsStateWithLifecycle()
     val listeningMode by viewModel.listeningMode.collectAsStateWithLifecycle()
     val actions = remember(viewModel) {
         AiActions(
@@ -130,6 +130,8 @@ fun SettingsRoute(viewModel: SettingsViewModel, onBack: () -> Unit, onOpenLicens
             onBack = onBack,
             onOpenLicenses = onOpenLicenses,
             saveFailed = saveFailed,
+            keysFailing = keysFailing,
+            onClearKeys = viewModel::clearKeys,
             listeningMode = listeningMode,
             aiSection = { AiSection(it, ai, actions, usdRate) },
         )
@@ -143,6 +145,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenLicenses: () -> Unit = {},
     saveFailed: Boolean = false,
+    keysFailing: Boolean = false,
+    onClearKeys: () -> Unit = {},
     listeningMode: ListeningMode = ListeningMode.UNKNOWN,
     aiSection: @Composable ColumnScope.() -> Unit = {},
 ) {
@@ -168,6 +172,17 @@ fun SettingsScreen(
                     .padding(horizontal = 20.dp, vertical = 4.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
+        }
+        Fold(keysFailing) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.settings_keys_failing),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TapedoTheme.colors.record,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                PaperButton(stringResource(R.string.settings_keys_clear), onClick = onClearKeys)
+            }
         }
 
         // Settings split into dividers like the card box on the home screen (author 10.11.2026, as in
@@ -326,7 +341,7 @@ fun SettingsScreen(
                                     onSelect = { v -> onChange { it.copy(onlineSpeech = v) } },
                                 )
                             }
-                            if (!onDeviceRecognition()) {
+                            if (!rememberOnDeviceRecognition()) {
                                 RuledText(
                                     stringResource(R.string.settings_online_speech_no_ondevice),
                                     MaterialTheme.typography.bodySmall,
@@ -637,15 +652,6 @@ private fun boldWords(text: String, vararg words: String): AnnotatedString = bui
             addStyle(SpanStyle(fontWeight = FontWeight.Bold), i, i + w.length)
             i = text.indexOf(w, i + w.length)
         }
-    }
-}
-
-/** Whether this phone can recognise speech on the phone itself - otherwise the system may go online alone. */
-@Composable
-private fun onDeviceRecognition(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
     }
 }
 

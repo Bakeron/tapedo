@@ -103,7 +103,7 @@ fun ReviewPanel(
     // Back closes the window (the cards are saved); while they are still being written it simply waits.
     // Claude's offer (or its question still running) goes first - the cards on screen stay.
     val refine = review?.refine
-    BackHandler(onBack = {
+    BackHandler(enabled = LocalBackActive.current, onBack = {
         when {
             refine is RecordingState.Refine.Working || refine is RecordingState.Refine.Offer -> onKeepCards()
             review != null -> onSave()
@@ -192,7 +192,7 @@ fun ReviewPanel(
             }
         }
         val cards = review?.cards.orEmpty()
-        itemsIndexed(cards, key = { i, c -> "$i-${c.title}" }) { i, card ->
+        itemsIndexed(cards, key = { i, c -> if (c.id != 0L) "id-${c.id}" else "draft-$i" }) { i, card ->
             // "Delete card" closes the gap smoothly instead of the cards below jumping up.
             AnimatedVisibility(
                 visible = i < revealed,
@@ -377,6 +377,14 @@ internal fun RefineBlock(
                     onClick = onAccept,
                     style = PaperButtonStyle.FILLED,
                     modifier = Modifier.weight(1f),
+                )
+            }
+            Fold(offer.saveFailed) {
+                Text(
+                    stringResource(R.string.review_refine_save_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TapedoTheme.colors.record,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
                 )
             }
             return@Column

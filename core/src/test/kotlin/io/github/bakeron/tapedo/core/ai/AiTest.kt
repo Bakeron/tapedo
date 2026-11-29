@@ -104,6 +104,13 @@ class AiTest {
     }
 
     @Test
+    fun `a card with no title but a body keeps its text, an empty first card does not hide the second`() {
+        val reply = """{"cards":[{"title":"","type":"task"},{"title":"","type":"task","body":"Zadzwonić do mamy"}]}"""
+        val note = AiContract.parse(reply, request.copy(chosenType = NoteType.TASK)).single()
+        assertEquals("Zadzwonić do mamy", note.title)
+    }
+
+    @Test
     fun `null fields from the model get defaults instead of failing`() {
         val reply = """{"cards":[{"title":"Zadzwonić do mamy","type":"task","body":null,"items":null,"priority":null}]}"""
         val note = AiContract.parse(reply, request).single()

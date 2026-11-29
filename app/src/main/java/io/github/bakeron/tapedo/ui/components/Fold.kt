@@ -42,7 +42,8 @@ private const val SWAP_IN_MS = 100
 
 /** One thing fades out, then the next fades in on the same spot - at once with "reduce motion". */
 fun fadeSwap(still: Boolean): ContentTransform =
-    if (still) EnterTransition.None togetherWith ExitTransition.None
+    // No size transform: with "reduce motion" the box must not spring to its new size with the old content still on it.
+    if (still) ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
     else fadeIn(tween(SWAP_IN_MS, delayMillis = SWAP_OUT_MS)) togetherWith fadeOut(tween(SWAP_OUT_MS))
 
 /** A text that changes (a key's name, a hint): the old words fade out, then the new ones fade in. */
@@ -110,7 +111,8 @@ fun <T : Any> FoldValue(value: T?, modifier: Modifier = Modifier, content: @Comp
     if (value != null) last[0] = value
     @Suppress("UNCHECKED_CAST")
     val shown = (value ?: last[0]) as T?
-    Fold(visible = value != null, modifier = modifier) { if (shown != null) content(shown) }
+    // Swap: one warning changing into another fades too - never "zero-one" (author 21.11.2026).
+    Fold(visible = value != null, modifier = modifier) { if (shown != null) Swap(shown) { content(it) } }
 }
 
 /** The ▸ that turns down to point at what is unfolded - turned, not swapped for another sign. */

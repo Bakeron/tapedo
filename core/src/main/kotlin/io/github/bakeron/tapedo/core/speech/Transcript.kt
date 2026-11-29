@@ -34,7 +34,7 @@ class Transcript(private val pauseMillis: Long? = PAUSE_MILLIS) {
         if (words.isEmpty()) return
         // A different phrase after a long pause, with no "phrase ended" in between: some recognizers drop
         // the old phrase silently. It was on screen, so it is kept.
-        if (current.isNotEmpty() && words.first() != current.first() && pausedBefore(nowMillis, pauseMillis ?: PAUSE_MILLIS)) flush()
+        if (current.isNotEmpty() && !words.first().equals(current.first(), ignoreCase = true) && pausedBefore(nowMillis, pauseMillis ?: PAUSE_MILLIS)) flush()
         // A corrected word also means the recognizer is still hearing speech - not a pause.
         take(words, nowMillis, anyChangeIsSpeech = true)
     }

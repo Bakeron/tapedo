@@ -95,6 +95,11 @@ class RuleBasedStructurerTest {
             "kup o 2 więcej",
             "Pamiętaj o 5 zdjęciach do dowodu",
             "nie zapomnij o 3 fakturach",
+            "Chodzi o 2 rzeczy",
+            "Przesunąć termin o 2 dni",
+            "Przedłużyć umowę o 3 miesiące",
+            "Obniżka o 20%",
+            "Podwyżka o 5 zł",
         )
         for (s in sentences) {
             assertNull(s, rules.detectTime(s))
@@ -217,6 +222,27 @@ class RuleBasedStructurerTest {
         assertEquals(Priority.LOW, rules.detectPriority("to nie pilne, kiedyś"))
         assertEquals(Priority.LOW, rules.detectPriority("no rush"))
         assertEquals(Priority.MEDIUM, rules.detectPriority("zwykła notatka"))
+        // A negated priority word is low, not high.
+        for (s in listOf("to nie jest pilne", "nie pilna sprawa", "nie pilnie", "nie ważne", "not that urgent", "not important")) {
+            assertEquals(s, Priority.LOW, rules.detectPriority(s))
+        }
+    }
+
+    @Test
+    fun `an hour with a colon is not a list heading`() {
+        val list = rules.structure("Lista na wyjazd: ręczniki, pociąg o 7:30", saturday, now).single()
+        assertEquals("Lista na wyjazd", list.title)
+        assertEquals(listOf("Ręczniki", "Pociąg o 7:30"), list.items.map { it.text })
+
+        val shopping = rules.structure("Kup kwiaty, odbiór o 17:30", saturday, now).single()
+        assertEquals("Zakupy", shopping.title)
+        assertEquals(listOf("Kwiaty", "Odbiór o 17:30"), shopping.items.map { it.text })
+    }
+
+    @Test
+    fun `a decimal comma stays inside one item`() {
+        val list = rules.structure("Kup 1,5 kg ziemniaków i mleko", saturday, now).single()
+        assertEquals(listOf("1,5 kg ziemniaków", "Mleko"), list.items.map { it.text })
     }
 
     @Test
@@ -291,6 +317,37 @@ class RuleBasedStructurerTest {
         assertEquals(12 * 60, rules.detectTime("obiad w południe"))
         assertEquals(0, rules.detectTime("start o północy"))
         assertNull(rules.detectTime("zapytaj o drugiej stronie umowy"))
+    }
+
+    @Test
+    fun `thinking or talking about the second thing is no hour, unless a part of the day follows`() {
+        assertNull(rules.detectTime("Myślę o drugiej pracy"))
+        assertNull(rules.detectTime("rozmawialiśmy o trzeciej opcji"))
+        assertNull(rules.detectTime("Mówiłem o piątej klasie"))
+        assertEquals(2 * 60, rules.detectTime("mówiłem o drugiej w nocy"))
+        assertEquals(14 * 60, rules.detectTime("rozmawiamy o drugiej po południu"))
+        assertEquals(15 * 60, rules.detectTime("umówić się o piętnastej"))
+    }
+
+    @Test
+    fun `minutes said as words after an hour said as a word`() {
+        assertEquals(12 * 60 + 5, rules.detectTime("spotkanie o dwunastej pięć"))
+        assertEquals(19 * 60 + 30, rules.detectTime("kino o siódmej trzydzieści wieczorem"))
+        assertEquals(10 * 60 + 45, rules.detectTime("o dziesiątej czterdzieści pięć u dentysty"))
+        assertEquals(8 * 60 + 15, rules.detectTime("o ósmej piętnaście"))
+        assertEquals(2 * 60, rules.detectTime("o drugiej trzy bilety"))
+    }
+
+    @Test
+    fun `a letter is no list - the word list alone does not make a checklist`() {
+        val cards = rules.structure("Odebrać list polecony z poczty", saturday, now)
+        assertEquals(NoteType.TASK, cards.single().type)
+        assertEquals(NoteType.CHECKLIST, rules.structure("Lista: paszport, ładowarka", saturday, now).single().type)
+    }
+
+    @Test
+    fun `a dotted number that is no date does not end the search for one`() {
+        assertEquals(EpochDays.fromCivil(2027, 5, 12), rules.calendarDate("raport 10.30, termin 12.05", saturday))
     }
 
     @Test

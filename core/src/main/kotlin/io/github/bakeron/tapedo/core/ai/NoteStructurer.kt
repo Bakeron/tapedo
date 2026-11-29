@@ -22,6 +22,14 @@ interface SecretStore {
     suspend fun apiKey(provider: AiProvider): String?
 
     suspend fun setApiKey(provider: AiProvider, key: String?)
+
+    /**
+     * Every saved key and the phone's key behind them go, so a new key can be pasted - for a key store that keeps
+     * failing (e.g. after an Android update), when the person taps "Clear saved AI keys" (author 26.11.2026).
+     */
+    suspend fun clearAll() {
+        AiProvider.entries.forEach { setApiKey(it, null) }
+    }
 }
 
 data class StructureResult(
@@ -109,10 +117,10 @@ class NoteStructurer(
                 ask(provider, model, key, request, todayEpochDay)
             } catch (e: AiException) {
                 // A call that never reached the provider does not count.
-                if (e.problem != Problem.OFFLINE) usage.addCall(provider, todayEpochDay)
+                if (e.problem != Problem.OFFLINE) counted { usage.addCall(provider, todayEpochDay) }
                 failed(e.problem, e.providerMessage)
                 when {
-                    e.problem == Problem.LIMIT -> { usage.markLimit(provider, todayEpochDay); continue }
+                    e.problem == Problem.LIMIT -> { counted { usage.markLimit(provider, todayEpochDay) }; continue }
                     e.problem.tryNext -> continue
                     else -> return null
                 }
@@ -125,7 +133,7 @@ class NoteStructurer(
             } finally {
                 lastCall[provider] = timeSource.markNow()
             }
-            usage.addCall(provider, todayEpochDay)
+            counted { usage.addCall(provider, todayEpochDay) }
             return try {
                 AiContract.parse(answer.text, request) to provider
             } catch (e: AiException) {
@@ -168,8 +176,8 @@ class NoteStructurer(
         fun failed(problem: Problem, message: String = "", low: LowFunds? = null) =
             Refined.Failed(AiProblem(provider, model, problem, message), low)
 
-        // Claude counts money, not calls: the daily limit of calls is for the free providers only.
-        if (usage.limitHit(provider, todayEpochDay)) return failed(Problem.LIMIT)
+        // Claude counts money, not calls: the daily limit of calls is for the free providers only, and a provider
+        // limit never rests Claude until tomorrow - while the top-up lasts, it may be asked (author 26.11.2026).
         if (overBudget(settings, todayEpochDay)) return failed(Problem.BUDGET)
         val key = when (val k = readKey(provider)) {
             Key.Unreadable -> return failed(Problem.KEY_UNREADABLE)
@@ -179,9 +187,9 @@ class NoteStructurer(
         val answer = try {
             ask(provider, model, key, request, todayEpochDay)
         } catch (e: AiException) {
-            if (e.problem != Problem.OFFLINE) usage.addCall(provider, todayEpochDay)
-            if (e.problem == Problem.LIMIT) usage.markLimit(provider, todayEpochDay)
-            return failed(e.problem, e.providerMessage)
+            if (e.problem != Problem.OFFLINE) counted { usage.addCall(provider, todayEpochDay) }
+            // "Too many requests" from a paid account is a moment's wait, not a day off.
+            return failed(if (e.problem == Problem.LIMIT) Problem.BUSY else e.problem, e.providerMessage)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -189,7 +197,7 @@ class NoteStructurer(
         } finally {
             lastCall[provider] = timeSource.markNow()
         }
-        usage.addCall(provider, todayEpochDay)
+        counted { usage.addCall(provider, todayEpochDay) }
         val low = claudeSpending(answer, model, settings, todayEpochDay)
         return try {
             Refined.Cards(AiContract.parse(answer.text, request), low)
@@ -301,19 +309,24 @@ class AiConnection(
         }
         return try {
             val answer = gateway.chat(provider, model, key).ask("Answer with the single word OK.", "Are you there?", json = false)
-            usage.addCall(provider, today)
-            if (provider == AiProvider.ANTHROPIC) answer.tokens?.let { usage.recordClaude(today, answer.model ?: model, it) }
-            usage.clearLimit(provider, today)
+            counted { usage.addCall(provider, today) }
+            if (provider == AiProvider.ANTHROPIC) answer.tokens?.let { counted { usage.recordClaude(today, answer.model ?: model, it) } }
+            counted { usage.clearLimit(provider, today) }
             Check.Ok(answer.model?.let { ProblemReader.oneLine(it, 120) }?.ifEmpty { null } ?: model)
         } catch (e: AiException) {
-            if (e.problem != Problem.OFFLINE) usage.addCall(provider, today)
+            if (e.problem != Problem.OFFLINE) counted { usage.addCall(provider, today) }
             // An empty answer still means the key, the API and the model work.
             if (e.problem == Problem.ANSWER && e.providerMessage == EMPTY_ANSWER) {
-                usage.clearLimit(provider, today)
+                counted { usage.clearLimit(provider, today) }
                 Check.Ok(model)
             } else {
                 failed(e.problem, e.providerMessage)
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A button in Settings must never close the app.
+            failed(Problem.OTHER)
         }
     }
 
@@ -337,5 +350,16 @@ class AiConnection(
         } catch (e: Exception) {
             FreeModels(saved, false, AiProblem(provider, model, Problem.KEY_UNREADABLE))
         }
+    }
+}
+
+/** A usage counter that cannot be written (e.g. a full disk) must never cost the note or a paid answer. */
+private suspend fun counted(write: suspend () -> Unit) {
+    try {
+        write()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The count is a little low today - better than losing the answer or closing the app.
     }
 }

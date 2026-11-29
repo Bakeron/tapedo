@@ -89,6 +89,10 @@ class SettingsViewModel(
     private val _saveFailed = MutableStateFlow(false)
     val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
 
+    /** Reading or saving an AI key failed - "Clear saved AI keys" is offered (author 26.11.2026). */
+    private val _keysFailing = MutableStateFlow(false)
+    val keysFailing: StateFlow<Boolean> = _keysFailing.asStateFlow()
+
     /** The dollar from NBP for Claude's spending in złoty - asked only while Claude is chosen; null = the rough rate. */
     private val _usdRate = MutableStateFlow<UsdRate?>(null)
     val usdRate: StateFlow<UsdRate?> = _usdRate.asStateFlow()
@@ -170,6 +174,7 @@ class SettingsViewModel(
                     throw e
                 } catch (e: Exception) {
                     _saveFailed.value = true
+                    _keysFailing.value = true
                     null
                 }
                 if (key != null) edit(provider) { if (it.shown) it.copy(draft = key, revealed = key) else it }
@@ -184,6 +189,8 @@ class SettingsViewModel(
             // The typed key is cleared only once it is safely stored.
             if (write { secrets.setApiKey(provider, key) }) {
                 edit(provider) { it.copy(draft = "", revealed = null, shown = false, keyNote = KeyNote.SAVED, check = CheckState.Idle) }
+            } else {
+                _keysFailing.value = true
             }
             refreshKeys()
         }
@@ -199,6 +206,14 @@ class SettingsViewModel(
     }
 
     fun keyNoteSeen(provider: AiProvider) = edit(provider) { it.copy(keyNote = null) }
+
+    /** "Clear saved AI keys": the notes are not touched, the keys are pasted again. */
+    fun clearKeys() {
+        viewModelScope.launch {
+            if (write { secrets.clearAll() }) _keysFailing.value = false
+            refreshKeys()
+        }
+    }
 
     /** One tiny question with the model from the settings - counts as one call of the day. */
     fun check(provider: AiProvider) {
@@ -245,6 +260,7 @@ class SettingsViewModel(
                 throw e
             } catch (e: Exception) {
                 // Read failed only for now - keep showing what was known, never "no key".
+                _keysFailing.value = true
                 continue
             }
             val suffix = key?.takeIf { it.length >= 8 }?.takeLast(4)

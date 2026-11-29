@@ -148,13 +148,17 @@ object AiContract {
 
         // A type chosen by the user means one card, even if the model returned more.
         val limit = if (request.chosenType != null) 1 else MAX_CARDS
-        val notes = reply.cards.take(limit).mapNotNull { card ->
+        // Unusable cards are dropped before the limit, so an empty first card cannot hide a good second one.
+        val notes = reply.cards.mapNotNull { card ->
             val parsedType = TYPE_NAMES.entries.firstOrNull { it.value.equals(card.type.trim(), ignoreCase = true) }?.key
             val wanted = request.chosenType ?: parsedType ?: NoteType.NOTE
             val items = card.items.mapNotNull(::itemOf).take(MAX_ITEMS)
             // A list with nothing on it is useless - keep the text as a note instead.
             val type = if (wanted.hasItems && items.isEmpty()) NoteType.NOTE else wanted
-            val title = card.title.trim().take(MAX_TITLE).ifEmpty { items.firstOrNull()?.text ?: return@mapNotNull null }
+            // No title but a body - the body's first words make one, the text itself is not lost.
+            val title = card.title.trim().take(MAX_TITLE).ifEmpty {
+                items.firstOrNull()?.text ?: card.body.trim().take(MAX_TITLE).trim().ifEmpty { return@mapNotNull null }
+            }
             Note(
                 title = title,
                 body = card.body.trim().take(MAX_BODY),
@@ -176,7 +180,7 @@ object AiContract {
                 byAi = true,
                 createdAtMillis = request.nowMillis,
             )
-        }
+        }.take(limit)
         if (notes.isEmpty()) throw AiException(Problem.ANSWER, "no cards")
         return notes
     }

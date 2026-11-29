@@ -66,3 +66,17 @@ data class Note(
     val byAi: Boolean = false,
     val createdAtMillis: Long,
 )
+
+/**
+ * The AI's rewrite of [old] keeps what the person already ticked - "More exact" in the shop must not untick
+ * half the list (author 26.11.2026). The AI never sees the ticks, so an item is matched by its words (ignoring
+ * case and spaces around), and a task done stays done.
+ */
+fun Note.keepTicksFrom(old: Note): Note {
+    fun key(text: String) = text.trim().lowercase()
+    val ticked = old.items.filter { it.checked }.mapTo(HashSet()) { key(it.text) }
+    return copy(
+        items = items.map { if (!it.checked && key(it.text) in ticked) it.copy(checked = true) else it },
+        done = done || old.done,
+    )
+}

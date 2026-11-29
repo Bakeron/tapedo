@@ -78,7 +78,7 @@ fun CardPreview(visible: Boolean, note: Note, number: Int?, onClose: () -> Unit,
         enter = if (still) EnterTransition.None else fadeIn(tween(200)),
         exit = if (still) ExitTransition.None else fadeOut(tween(200)),
     ) {
-        BackHandler(onBack = onClose)
+        BackHandler(enabled = LocalBackActive.current, onBack = onClose)
         val context = LocalContext.current
         val scheme = MaterialTheme.colorScheme
         val locale = appLocale()

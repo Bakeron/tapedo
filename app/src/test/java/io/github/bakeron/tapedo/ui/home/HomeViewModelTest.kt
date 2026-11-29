@@ -741,6 +741,32 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `record more with a failed save replaces the old cards only after the retry, never leaving both`() =
+        runTest(dispatcher) {
+            val said = ArrayDeque(listOf("Zadzwonić do mamy", "i do taty"))
+            val speech = FakeSpeech { flowOf(SpeechEvent.Done(said.removeFirst())) }
+            // The first recording is save 1; the re-cut card after "record more" hits a full disk.
+            val notes = FakeNotes().apply { failOnSave = 2 }
+            val vm = viewModel(FakeStore(AppSettings(noteTypeChoice = NoteType.TASK)), speech, notes)
+            vm.recordAuto = true
+
+            vm.startRecording()
+            runCurrent()
+            val first = notes.rows.value.values.single()
+
+            vm.recordMore()
+            runCurrent()
+            assertTrue((vm.recording.value as RecordingState.Review).saveFailed)
+            assertEquals("the old card stays until the new one is written", listOf(first.id), notes.rows.value.keys.toList())
+
+            vm.saveReview()
+            runCurrent()
+            assertEquals(RecordingState.Idle, vm.recording.value)
+            val task = notes.rows.value.values.single()
+            assertTrue("the old card is replaced, not kept beside", task.id != first.id)
+        }
+
+    @Test
     fun `record more that hears nothing brings the same cards back`() = runTest(dispatcher) {
         var calls = 0
         val speech = FakeSpeech {
@@ -927,9 +953,9 @@ class HomeViewModelTest {
         vm.acceptRefined()
         runCurrent()
         val review = vm.recording.value as RecordingState.Review
-        assertTrue(review.saveFailed)
+        assertFalse("the old cards are saved - only the AI's version failed", review.saveFailed)
         assertEquals(old, review.cards)
-        assertTrue("the offer is still there to try again", review.refine is RecordingState.Refine.Offer)
+        assertTrue("the offer is still there to try again", (review.refine as RecordingState.Refine.Offer).saveFailed)
         assertEquals(old.map { it.id }.toSet(), notes.rows.value.keys)
     }
 

@@ -13,6 +13,7 @@ import io.github.bakeron.tapedo.core.model.ChecklistItem
 import io.github.bakeron.tapedo.core.model.Note
 import io.github.bakeron.tapedo.core.model.NoteType
 import io.github.bakeron.tapedo.core.model.ShoppingGroup
+import io.github.bakeron.tapedo.core.model.keepTicksFrom
 import io.github.bakeron.tapedo.core.rules.ListTitles
 import io.github.bakeron.tapedo.core.settings.AiMode
 import io.github.bakeron.tapedo.core.settings.AiProvider
@@ -97,12 +98,18 @@ sealed interface RecordingState {
          */
         val refineMode: AiMode? = null,
         val refine: Refine? = null,
+        /**
+         * Saved cards of the same dictation that [cards] take the place of ("record more"). They go only once every
+         * card is written - after a failed save they wait for the retry, or the stack would show both versions.
+         */
+        val replaced: List<Long> = emptyList(),
     ) : RecordingState
 
     /** "More exact": the AI is writing the cards again, offers its cards, or could not. */
     sealed interface Refine {
         data object Working : Refine
-        data class Offer(val cards: List<Note>, val by: AiProvider = AiProvider.ANTHROPIC) : Refine
+        /** @param saveFailed "Use these" could not write the AI's cards - the old ones are untouched, it can be tapped again. */
+        data class Offer(val cards: List<Note>, val by: AiProvider = AiProvider.ANTHROPIC, val saveFailed: Boolean = false) : Refine
         data class Failed(val problem: AiProblem) : Refine
     }
 
@@ -455,7 +462,8 @@ class HomeViewModel(
         val transcript = Phrases.join(listOf(review.transcript, spoken))
         val listIndex = review.cards.indexOfLast { it.type.hasItems }
         if (listIndex < 0) {
-            onTranscript(transcript, replacing = review.cards)
+            // Cards a failed save still owes to the stack are replaced too.
+            onTranscript(transcript, replacing = review.cards.map { it.id } + review.replaced)
             return
         }
         _recording.value = RecordingState.Structuring(transcript)
@@ -552,9 +560,10 @@ class HomeViewModel(
                     review.copy(cards = offer.cards, by = offer.by, refine = null, moreFailed = null),
                 )
                 if (saved.saveFailed) {
-                    // The old cards are still saved: keep them, offer Claude's again; written ones go back out.
+                    // The old cards are still saved: keep them, offer the AI's again; written ones go back out. Only
+                    // the AI's version failed, so the message says so - not "not all cards saved" (author 26.11.2026).
                     saved.cards.filter { it.id != 0L }.forEach { card -> write { notes.delete(card.id) } }
-                    _recording.value = review.copy(saveFailed = true)
+                    _recording.value = review.copy(refine = offer.copy(saveFailed = true))
                 } else {
                     _recording.value = saved
                     review.cards.filter { it.id != 0L }.forEach { old -> write { notes.delete(old.id) } }
@@ -601,10 +610,10 @@ class HomeViewModel(
 
     /**
      * Cuts what was said into cards (rules or AI), writes them to the database at once and opens the review window.
-     * @param replacing saved cards of the same dictation that the new cards take the place of ("record more").
+     * @param replacing ids of saved cards of the same dictation that the new cards take the place of ("record more").
      * @param auto no type - "by itself"; a recording takes it from the divider it was started on.
      */
-    fun onTranscript(text: String, replacing: List<Note> = emptyList(), auto: Boolean = sessionAuto) {
+    fun onTranscript(text: String, replacing: List<Long> = emptyList(), auto: Boolean = sessionAuto) {
         val transcript = text.trim()
         if (transcript.isEmpty()) {
             _recording.value = RecordingState.Failed(SpeechError.NO_SPEECH)
@@ -649,6 +658,7 @@ class HomeViewModel(
                     by = result?.by,
                     type = type,
                     refineMode = refineMode(s),
+                    replaced = replacing.filter { it != 0L },
                 ),
             )
             // One card recorded on a kind's divider opens at once, like an old card from the stack (author
@@ -660,15 +670,14 @@ class HomeViewModel(
                 return@launch
             }
             _recording.value = review
-            // The old cards go only once the new ones are safely written.
-            if (!review.saveFailed) replacing.filter { it.id != 0L }.forEach { old -> write { notes.delete(old.id) } }
         }
     }
 
     /**
      * Writes the review cards to the database right away - a dictation must survive the phone closing the app
      * in the background (it did: a shopping list said at home was gone in the shop). Saved cards are updated
-     * in place; on a failure the rest stay on screen, marked, and "try again" writes them.
+     * in place; on a failure the rest stay on screen, marked, and "try again" writes them. The cards they
+     * replace ([RecordingState.Review.replaced]) go only once all of them are written.
      */
     private suspend fun persist(review: RecordingState.Review): RecordingState.Review {
         val cards = review.cards.toMutableList()
@@ -677,7 +686,8 @@ class HomeViewModel(
             for (i in cards.indices.reversed()) {
                 cards[i] = cards[i].copy(id = notes.save(cards[i]))
             }
-            review.copy(cards = cards, saveFailed = false)
+            review.replaced.forEach { old -> write { notes.delete(old) } }
+            review.copy(cards = cards, saveFailed = false, replaced = emptyList())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -774,20 +784,25 @@ class HomeViewModel(
     /** "Delete" (two taps): removes the whole recording - the saved cards too. */
     fun discardReview() {
         val review = _recording.value as? RecordingState.Review ?: return
+        // A write in progress ("Use these", a retry) would put the window back when it ends.
+        if (saving) return
         refining?.cancel()
         _recording.value = RecordingState.Idle
         viewModelScope.launch {
-            review.cards.filter { it.id != 0L }.forEach { card -> write { notes.delete(card.id) } }
+            (review.cards.map { it.id }.filter { it != 0L } + review.replaced).forEach { id -> write { notes.delete(id) } }
         }
     }
 
     /** "Delete this card": off the screen and out of the database. */
     fun removeCard(index: Int) {
         val review = _recording.value as? RecordingState.Review ?: return
+        if (saving) return
         val card = review.cards.getOrNull(index) ?: return
         val left = review.cards.filterIndexed { i, _ -> i != index }
         _recording.value = if (left.isEmpty()) RecordingState.Idle else review.copy(cards = left)
-        if (card.id != 0L) viewModelScope.launch { write { notes.delete(card.id) } }
+        // The last card gone = the whole recording gone, with the old cards a failed save still kept.
+        val gone = listOf(card.id).filter { it != 0L } + if (left.isEmpty()) review.replaced else emptyList()
+        if (gone.isNotEmpty()) viewModelScope.launch { gone.forEach { id -> write { notes.delete(id) } } }
     }
 
     // --- Card view ---
@@ -856,7 +871,7 @@ class HomeViewModel(
         saving = true
         autosave?.cancel()
         val old = open.note
-        val cards = offer.cards.map { it.copy(byAi = false) }
+        val cards = offer.cards.map { it.copy(byAi = false).keepTicksFrom(old) }
         viewModelScope.launch {
             try {
                 if (cards.size == 1) {
@@ -944,7 +959,8 @@ class HomeViewModel(
     fun finishEditing() {
         val e = _editing.value ?: return
         autosave?.cancel()
-        if (_recording.value is RecordingState.Active) speech.stop()
+        // stopRecording, not speech.stop: during the 3-2-1 countdown it cancels instead of listening on.
+        if (_recording.value is RecordingState.Active) stopRecording()
         val card = e.note.tidy()
         when (e) {
             is Editing.Draft -> {

@@ -107,5 +107,8 @@ class RecognizerErrorPolicyTest {
         assertEquals(false, refused(NO_PERMISSION))
         // Once Tapedo's audio was understood, the phone does take it - a later error is a glitch.
         assertEquals(false, refused(OTHER, heard = true))
+        // "Client" / "service disconnected" (a quick restart, a long think) never count as refused.
+        assertEquals(false, RecognizerErrorPolicy.ownAudioRefused(OTHER, offline = true, heardAnything = false, glitch = true))
+        assertEquals(false, RecognizerErrorPolicy.ownAudioRefused(NETWORK, offline = true, heardAnything = false, glitch = true))
     }
 }
